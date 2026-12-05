@@ -136,6 +136,10 @@ def enqueue_analysis(project: Project, runner: JobRunner, media_id: str | None =
         elif row["kind"] == "video" and row["proxy_state"] in ("error", "cancelled") and ("proxy", mid) not in busy:
             runner.enqueue(project, "proxy", mid, priority=4)  # l'analyse suivra le proxy
             counts["analyze"] += 1
+        if (row["kind"] == "video" and row["analysis_state"] == "done" and row.get("vision_state", "pending") in todo
+                and ("describe", mid) not in busy and ("analyze", mid) not in busy):
+            runner.enqueue(project, "describe", mid, priority=9)
+            counts["analyze"] += 1
         if info.get("has_audio") and row["transcript_state"] in todo and ("transcribe", mid) not in busy:
             runner.enqueue(project, "transcribe", mid, priority=8)
             counts["transcribe"] += 1
@@ -252,6 +256,7 @@ def public_media(row: dict) -> dict:
             "waveform": row["waveform_state"],
             "analysis": row.get("analysis_state", "pending"),
             "transcript": row.get("transcript_state", "pending"),
+            "vision": row.get("vision_state", "pending") if row["kind"] == "video" else "n/a",
         },
     }
 

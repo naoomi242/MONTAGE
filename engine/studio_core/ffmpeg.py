@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 from functools import lru_cache
 from typing import Callable
 
@@ -37,11 +38,12 @@ def h264_args(ffmpeg: str, quality: str = "proxy") -> list[str]:
 
 
 def run(ctx: JobContext | None, args: list[str], duration: float | None = None,
-        on_progress: Callable[[float], None] | None = None, timeout: float | None = None) -> None:
+        on_progress: Callable[[float], None] | None = None, timeout: float | None = None,
+        cwd: str | Path | None = None) -> None:
     """Lance ffmpeg ; progression lue via -progress pipe:1."""
     cmd = [args[0], "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", *args[1:]]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                            encoding="utf-8", errors="replace")
+                            encoding="utf-8", errors="replace", cwd=cwd)
     if ctx is not None:
         ctx.attach_process(proc)
     stderr_tail: list[str] = []

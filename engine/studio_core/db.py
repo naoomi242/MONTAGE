@@ -75,6 +75,19 @@ CREATE TABLE IF NOT EXISTS transcripts (
   segments_json TEXT NOT NULL DEFAULT '[]',
   created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS timelines (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL,
+    head INTEGER NOT NULL DEFAULT 0, parent_id TEXT, variant TEXT
+);
+CREATE TABLE IF NOT EXISTS timeline_versions (
+    timeline_id TEXT NOT NULL, n INTEGER NOT NULL, json TEXT NOT NULL, ops_json TEXT NOT NULL DEFAULT '[]',
+    message TEXT, author TEXT, label TEXT, created_at REAL NOT NULL, PRIMARY KEY (timeline_id, n)
+);
+CREATE TABLE IF NOT EXISTS exports (
+    id TEXT PRIMARY KEY, timeline_id TEXT NOT NULL, version INTEGER NOT NULL, preset TEXT NOT NULL,
+    with_music INTEGER NOT NULL DEFAULT 1, path TEXT, status TEXT NOT NULL, qc_json TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL, job_id TEXT
+);
 CREATE TABLE IF NOT EXISTS oplog (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts REAL NOT NULL,
@@ -114,6 +127,14 @@ class Database:
             self._conn.execute("ALTER TABLE media ADD COLUMN analysis_state TEXT NOT NULL DEFAULT 'pending'")
         if "transcript_state" not in cols:
             self._conn.execute("ALTER TABLE media ADD COLUMN transcript_state TEXT NOT NULL DEFAULT 'pending'")
+        if "vision_state" not in cols:
+            self._conn.execute("ALTER TABLE media ADD COLUMN vision_state TEXT NOT NULL DEFAULT 'pending'")
+        scols = {r[1] for r in self._conn.execute("PRAGMA table_info(shots)")}
+        for name, ddl in (("faces_json", "TEXT NOT NULL DEFAULT '[]'"), ("description", "TEXT"),
+                          ("tags_json", "TEXT NOT NULL DEFAULT '[]'"), ("category", "TEXT"),
+                          ("category_source", "TEXT"), ("score", "REAL")):
+            if name not in scols:
+                self._conn.execute(f"ALTER TABLE shots ADD COLUMN {name} {ddl}")
 
     def execute(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
         with self._lock:

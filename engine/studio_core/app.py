@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, analysis, library, media_tasks, transcribe
+from . import __version__, analysis, library, media_tasks, render, transcribe, vision
 from .config import PROJECT_SUFFIX, get_settings
 from .events import EventBus
 from .jobs import JobRunner, public_job
@@ -66,6 +66,8 @@ class State:
         library.register(self.runner)
         analysis.register(self.runner)
         transcribe.register(self.runner)
+        vision.register(self.runner)
+        render.register(self.runner)
         self.registry = Registry(s.data_dir)
         self.projects: dict[str, Project] = {}
         self.lock = threading.Lock()
@@ -340,6 +342,9 @@ def create_app() -> FastAPI:
     @app.post("/api/projects/{pid}/jobs/{jid}/retry")
     def retry_job(pid: str, jid: str):
         return {"ok": state.runner.retry(state.get(pid), jid)}
+
+    from . import routes_edit
+    routes_edit.install(app, state)
 
     # ------------------------------------------------ navigateur de fichiers
     @app.get("/api/fs/list")

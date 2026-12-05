@@ -292,6 +292,7 @@ def analyze_job(ctx: JobContext) -> None:
                         "INSERT INTO shots(id, media_id, idx, start, end, metrics_json, flags_json, keyframes_json, dhash)"
                         " VALUES (?,?,?,?,?,?,?,?,?)", r)
             update_duplicates(project)
+            ctx.runner.enqueue(project, "describe", mid, priority=9)
         if info.has_audio:
             ctx.progress(0.92, "Détection des silences")
             src = Path(row["path"])
@@ -344,6 +345,9 @@ def public_shot(row: dict) -> dict:
         "id": row["id"], "idx": row["idx"], "start": row["start"], "end": row["end"],
         "metrics": json.loads(row["metrics_json"]), "flags": flags,
         "keyframes": json.loads(row["keyframes_json"]), "dup_group": row.get("dup_group"),
+        "faces": json.loads(row.get("faces_json") or "[]"), "description": row.get("description"),
+        "tags": json.loads(row.get("tags_json") or "[]"), "category": row.get("category"),
+        "category_source": row.get("category_source"), "score": row.get("score"),
     }
 
 

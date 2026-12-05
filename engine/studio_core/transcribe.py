@@ -298,6 +298,10 @@ def transcribe_job(ctx: JobContext) -> None:
                    ("cancelled" if isinstance(exc, JobCancelled) or ctx._cancel.is_set() else "error"))
         raise
     _set_state(ctx, "done")
+    # la parole compte dans le score des plans : on le recalcule (sans refaire la description IA)
+    m = project.db.query_one("SELECT vision_state FROM media WHERE id=?", (mid,))
+    if m and m["vision_state"] == "done":
+        ctx.runner.enqueue(project, "describe", mid, payload={"rescore": True}, priority=9)
 
 
 def public_transcript(row: dict | None) -> dict | None:
