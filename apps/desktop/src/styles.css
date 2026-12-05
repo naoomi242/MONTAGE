@@ -264,3 +264,7 @@ a { color: var(--accent); }
 .card-form { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); margin-bottom: 12px; }
 .card-form h3 { margin-top: 0; }
 .model-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+
+/* Bibliothèque : les cartes gardent leur taille même avec beaucoup de rushs (sinon la grille les écrase) */
+.library > .grid { flex: 1 1 0; min-height: 0; grid-auto-rows: max-content; }
+.media-card, .media-card .thumb, .media-card .card-label { flex: none; }

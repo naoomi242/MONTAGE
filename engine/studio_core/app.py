@@ -401,6 +401,7 @@ def create_app() -> FastAPI:
             candidate = (ui / full_path).resolve()
             if full_path and ui in candidate.parents and candidate.is_file():
                 return FileResponse(candidate)
-            return FileResponse(ui / "index.html")
+            # Jamais de cache pour la page : après une mise à jour, le navigateur charge la nouvelle interface.
+            return FileResponse(ui / "index.html", headers={"Cache-Control": "no-store"})
 
     return app
