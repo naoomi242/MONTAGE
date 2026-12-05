@@ -14,6 +14,27 @@ if curl -s -m 1 --noproxy "*" "$URL/api/health" >/dev/null 2>&1; then
   exit 0
 fi
 
+# Mise à jour automatique (20 s maximum ; sans Internet, on lance la version actuelle)
+if [ -z "${MAVS_NO_UPDATE:-}" ] && [ -d "$ROOT/.git" ] && command -v git >/dev/null 2>&1; then
+  # npm peut réécrire ce fichier sur le Mac : on le remet tel quel pour pouvoir mettre à jour
+  git -C "$ROOT" checkout -q -- apps/desktop/package-lock.json 2>/dev/null || true
+  if git -C "$ROOT" diff --quiet 2>/dev/null; then
+    echo "→ Recherche de mises à jour…"
+    before="$(git -C "$ROOT" rev-parse HEAD)"
+    git -C "$ROOT" pull --ff-only -q >/dev/null 2>&1 &
+    gp=$!
+    for _ in $(seq 20); do kill -0 "$gp" 2>/dev/null || break; sleep 1; done
+    kill "$gp" 2>/dev/null || true
+    wait "$gp" 2>/dev/null || true
+    if [ "$(git -C "$ROOT" rev-parse HEAD)" != "$before" ]; then
+      echo "✓ Nouvelle version installée."
+      exec env MAVS_NO_UPDATE=1 /bin/bash "$ROOT/scripts/start.sh" "$@"
+    fi
+  else
+    echo "(Mise à jour automatique désactivée : des fichiers ont été modifiés à la main.)"
+  fi
+fi
+
 need() { command -v "$1" >/dev/null 2>&1 || { echo "❌ $1 introuvable. $2"; exit 1; }; }
 need ffmpeg "Installe-le avec : brew install ffmpeg"
 PY="$(command -v python3.13 || command -v python3.12 || command -v python3.11 || command -v python3 || true)"
@@ -33,9 +54,12 @@ if [ ! -x .venv/bin/python ]; then
   "$PY" -m venv .venv
 fi
 if [ ! -f .venv/.installed ] || [ pyproject.toml -nt .venv/.installed ]; then
-  echo "→ Installation des dépendances du moteur…"
-  .venv/bin/pip install -q --upgrade pip
-  .venv/bin/pip install -q -e ".[dev]"
+  echo "→ Installation des dépendances du moteur (quelques minutes la première fois)…"
+  LOG="$(mktemp)"
+  if ! { .venv/bin/pip install -q --upgrade pip && .venv/bin/pip install -q -e ".[dev]"; } >"$LOG" 2>&1; then
+    cat "$LOG"; echo "❌ L'installation a échoué (message ci-dessus)."; exit 1
+  fi
+  rm -f "$LOG"
   touch .venv/.installed
 fi
 

@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Media } from "./api";
+import { api, type Media, type Shot } from "./api";
 import { formatDuration, timecode } from "./format";
 
 /** Lecteur d'un rush (lit le proxy, jamais l'original). */
-export default function Player({ pid, media, onMarks }: { pid: string; media: Media; onMarks: () => void }) {
+export default function Player({
+  pid,
+  media,
+  onMarks,
+  shots = [],
+  seekRequest,
+  onTime,
+}: {
+  pid: string;
+  media: Media;
+  onMarks: () => void;
+  shots?: Shot[];
+  seekRequest?: { t: number; n: number } | null;
+  onTime?: (t: number) => void;
+}) {
   const ref = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -44,6 +58,26 @@ export default function Player({ pid, media, onMarks }: { pid: string; media: Me
     },
     [duration],
   );
+
+  // Demande de positionnement venue d'ailleurs (clic sur un plan, un mot, un résultat de recherche)
+  useEffect(() => {
+    const el = ref.current;
+    if (!seekRequest || !el) return;
+    if (el.readyState >= 1) return seek(seekRequest.t);
+    // Safari ignore un saut demandé avant le chargement des métadonnées
+    const go = () => seek(seekRequest.t);
+    el.addEventListener("loadedmetadata", go, { once: true });
+    return () => el.removeEventListener("loadedmetadata", go);
+  }, [seekRequest, seek, ready]);
+
+  // Position partagée avec le panneau de droite (limitée à ~5 fois par seconde)
+  const lastEmit = useRef(-1);
+  useEffect(() => {
+    if (Math.abs(t - lastEmit.current) >= 0.2) {
+      lastEmit.current = t;
+      onTime?.(t);
+    }
+  }, [t, onTime]);
 
   const toggle = useCallback(() => {
     const el = ref.current;
@@ -135,7 +169,7 @@ export default function Player({ pid, media, onMarks }: { pid: string; media: Me
 
       {media.kind !== "image" && (
         <>
-          <Scrubber duration={duration} t={t} markIn={markIn} markOut={markOut} peaks={peaks} onSeek={seek} pct={pct} />
+          <Scrubber duration={duration} t={t} markIn={markIn} markOut={markOut} peaks={peaks} onSeek={seek} pct={pct} shots={shots} />
           <div className="transport">
             <button onClick={() => step(-1)} title="Image précédente (←)">
               ⏮︎
@@ -210,6 +244,7 @@ function Scrubber({
   peaks,
   onSeek,
   pct,
+  shots,
 }: {
   duration: number;
   t: number;
@@ -218,6 +253,7 @@ function Scrubber({
   peaks: { rate: number; peaks: number[] } | null;
   onSeek: (t: number) => void;
   pct: (x: number) => string;
+  shots: Shot[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
@@ -268,6 +304,9 @@ function Scrubber({
       aria-valuenow={t}
     >
       <canvas ref={canvas} />
+      {shots.slice(1).map((s) => (
+        <div key={s.id} className="shot-tick" style={{ left: pct(s.start) }} title={`Plan ${s.idx + 1}`} />
+      ))}
       {markIn != null && markOut != null && <div className="sel" style={{ left: pct(markIn), width: pct(markOut - markIn) }} />}
       {markIn != null && <div className="mark in" style={{ left: pct(markIn) }} />}
       {markOut != null && <div className="mark out" style={{ left: pct(markOut) }} />}

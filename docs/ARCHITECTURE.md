@@ -310,7 +310,7 @@ Une phase n'est « terminée » que si **tous** ses critères sont vérifiés pa
 
 ## 10. Décisions
 
-Architecture validée avec les contraintes du §11. Reste à préciser : **puce et RAM du Mac** (choix de la taille des modèles locaux, Phase 2).
+Architecture validée avec les contraintes du §11. Machine cible : **MacBook Air M5, 16 Go de RAM** → Whisper large-v3-turbo (MLX) pour la transcription ; pour la Phase 2b, modèle de vision Qwen2.5-VL 7B (quantifié 4 bits) via Ollama. Un seul gros modèle en mémoire à la fois.
 
 ---
 
@@ -322,4 +322,5 @@ Architecture validée avec les contraintes du §11. Reste à préciser : **puce 
 | macOS | Encodeurs VideoToolbox, mlx-whisper, données de l'app dans `~/Library/Application Support/MyAIVideoStudio`, lanceur `.command` à double-cliquer. |
 | Rushs en français | Whisper forcé en `fr` ; prompts des agents rédigés en français ; détection des hésitations françaises (« euh », « bah », « du coup »…). |
 | Pas de rushs réels pour l'instant | Phases 1–2 testées sur des **rushs synthétiques** générés par FFmpeg (mire, sons, parole de synthèse) ; la validation sur le Graduation Recap viendra quand tu auras les fichiers. |
+| MacBook Air M5, 16 Go (5 décembre 2026) | Phase 2 découpée : **2a** (plans, qualité, doublons, silences, transcription — livrée) puis **2b** (vision, catégories, recherche en langage naturel, visages). Transcriptions exécutées une par une. |
 | Site local plutôt qu'application (décision du 5 décembre 2026, après la Phase 1) | Pas d'application `.app` : le logiciel reste un **site local** servi par le moteur sur `http://127.0.0.1:8765`, lancé par double-clic sur `Lancer MY AI VIDEO STUDIO.command`. Tauri est retiré de l'architecture. |

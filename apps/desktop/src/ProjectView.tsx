@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, subscribeEvents, type Job, type LogEntry, type Media, type ProjectSummary } from "./api";
+import { ShotsPanel, TranscriptPanel } from "./AnalysisPanels";
+import { api, subscribeEvents, type Analysis, type Job, type LogEntry, type Media, type ProjectSummary, type SearchHit } from "./api";
 import FileBrowser from "./FileBrowser";
 import { formatBytes, formatDate, formatDuration, JOB_LABELS } from "./format";
 import Player from "./Player";
@@ -22,6 +23,10 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
   const [log, setLog] = useState<LogEntry[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [seekRequest, setSeekRequest] = useState<{ t: number; n: number } | null>(null);
+  const [playhead, setPlayhead] = useState(0);
+  const [hits, setHits] = useState<SearchHit[]>([]);
 
   const refresh = useCallback(() => {
     api.media(pid).then(setMedia);
@@ -77,6 +82,30 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
   }, [media, filter, sort, search]);
 
   const selected = media.find((m) => m.id === selectedId) ?? null;
+
+  // Analyse du rush sélectionné, rechargée quand son état change
+  const aState = selected ? `${selected.id}:${selected.assets.analysis}:${selected.assets.transcript}` : "";
+  useEffect(() => {
+    if (!selectedId) return setAnalysis(null);
+    let stale = false;
+    api.analysis(pid, selectedId).then((a) => !stale && setAnalysis(a)).catch(() => !stale && setAnalysis(null));
+    return () => {
+      stale = true;
+    };
+  }, [pid, selectedId, aState]);
+
+  // Recherche dans ce qui est dit (transcriptions)
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 2) return setHits([]);
+    const timer = setTimeout(() => api.search(pid, q).then(setHits).catch(() => setHits([])), 250);
+    return () => clearTimeout(timer);
+  }, [pid, search, media]);
+
+  const seekTo = useCallback((mid: string, t: number) => {
+    setSelectedId(mid);
+    setSeekRequest({ t, n: Date.now() });
+  }, []);
   const active = jobs.filter((j) => j.status === "running" || j.status === "pending");
   const failed = jobs.filter((j) => j.status === "error");
   const totalDuration = media.reduce((s, m) => s + (m.info.duration ?? 0), 0);
@@ -108,6 +137,23 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
         <span className="badge ok" title="Chaque modification est enregistrée immédiatement">
           Sauvegarde automatique
         </span>
+        <button
+          onClick={async () => {
+            try {
+              const r = await api.analyzeAll(pid);
+              setNotice(
+                r.analyze + r.transcribe === 0
+                  ? "Tout est déjà analysé."
+                  : `Analyse lancée : ${r.analyze} rush(s) à découper, ${r.transcribe} à transcrire. Tout reste sur ton Mac.`,
+              );
+            } catch (e) {
+              setNotice((e as Error).message);
+            }
+          }}
+          title="Découpe en plans, qualité, doublons, silences et transcription des rushs qui ne l'ont pas encore été"
+        >
+          Analyser le projet
+        </button>
         <button className="primary" onClick={() => setBrowser("import")}>
           + Importer des rushs
         </button>
@@ -122,7 +168,7 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
       <div className="workspace">
         <aside className="library">
           <div className="library-tools">
-            <input placeholder="Rechercher un fichier…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher" />
+            <input placeholder="Rechercher un fichier ou une phrase dite…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher" />
             <div className="chips">
               {(
                 [
@@ -144,6 +190,19 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
               <option value="duration">Durée</option>
             </select>
           </div>
+          {hits.length > 0 && (
+            <div className="hits">
+              <p className="muted small">Dans ce qui est dit ({hits.length})</p>
+              {hits.slice(0, 30).map((h, i) => (
+                <button key={i} className="hit" onClick={() => seekTo(h.media_id, h.start)}>
+                  <span className="muted small">
+                    {h.filename} · {formatDuration(h.start)}
+                  </span>
+                  <span className="small">{h.text}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {media.length === 0 ? (
             <div className="empty">
               <p>Aucun rush dans ce projet.</p>
@@ -154,7 +213,10 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
           ) : (
             <div className="grid">
               {visible.map((m) => (
-                <MediaCard key={m.id} pid={pid} m={m} selected={m.id === selectedId} onSelect={() => setSelectedId(m.id)} />
+                <MediaCard key={m.id} pid={pid} m={m} selected={m.id === selectedId} onSelect={() => {
+                    setSeekRequest(null);
+                    setSelectedId(m.id);
+                  }} />
               ))}
             </div>
           )}
@@ -162,7 +224,15 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
 
         <main className="viewer">
           {selected ? (
-            <Player key={selected.id} pid={pid} media={selected} onMarks={refresh} />
+            <Player
+              key={selected.id}
+              pid={pid}
+              media={selected}
+              onMarks={refresh}
+              shots={analysis?.shots}
+              seekRequest={seekRequest}
+              onTime={setPlayhead}
+            />
           ) : (
             <div className="empty muted">Sélectionne un rush pour le visionner.</div>
           )}
@@ -173,6 +243,9 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
             <Details
               pid={pid}
               m={selected}
+              analysis={analysis}
+              t={playhead}
+              onSeek={(t) => seekTo(selected.id, t)}
               onRelinkFolder={() => setBrowser("relink-folder")}
               onRemoved={() => {
                 setSelectedId(null);
@@ -293,7 +366,54 @@ function MediaCard({ pid, m, selected, onSelect }: { pid: string; m: Media; sele
   );
 }
 
-function Details({ pid, m, onRelinkFolder, onRemoved }: { pid: string; m: Media; onRelinkFolder: () => void; onRemoved: () => void }) {
+function Details({
+  pid,
+  m,
+  analysis,
+  t,
+  onSeek,
+  onRelinkFolder,
+  onRemoved,
+}: {
+  pid: string;
+  m: Media;
+  analysis: Analysis | null;
+  t: number;
+  onSeek: (t: number) => void;
+  onRelinkFolder: () => void;
+  onRemoved: () => void;
+}) {
+  const [tab, setTab] = useState<"info" | "shots" | "transcript">("info");
+  const head = (
+    <>
+      <h2 className="filename">{m.filename}</h2>
+      <div className="tabs details-tabs">
+        <button className={tab === "info" ? "on" : ""} onClick={() => setTab("info")}>
+          Infos
+        </button>
+        <button className={tab === "shots" ? "on" : ""} onClick={() => setTab("shots")} disabled={m.kind === "image"}>
+          Plans{analysis?.shots.length ? ` (${analysis.shots.length})` : ""}
+        </button>
+        <button className={tab === "transcript" ? "on" : ""} onClick={() => setTab("transcript")} disabled={!m.info.has_audio}>
+          Transcription
+        </button>
+      </div>
+    </>
+  );
+  if (tab === "shots")
+    return (
+      <div className="details-inner">
+        {head}
+        <ShotsPanel pid={pid} m={m} a={analysis} t={t} onSeek={onSeek} />
+      </div>
+    );
+  if (tab === "transcript")
+    return (
+      <div className="details-inner">
+        {head}
+        <TranscriptPanel a={analysis} t={t} onSeek={onSeek} />
+      </div>
+    );
   const i = m.info;
   const rows: [string, string][] = [
     ["Type", { video: "Vidéo", audio: "Audio", image: "Image" }[m.kind]],
@@ -312,7 +432,7 @@ function Details({ pid, m, onRelinkFolder, onRemoved }: { pid: string; m: Media;
   ];
   return (
     <div className="details-inner">
-      <h2 className="filename">{m.filename}</h2>
+      {head}
       {m.status !== "ok" && (
         <div className="alert">
           <p>{m.status === "missing" ? "Le fichier original n'est plus à cet emplacement (disque débranché, fichier déplacé ?)." : "Le fichier original a changé depuis l'import."}</p>
@@ -332,7 +452,16 @@ function Details({ pid, m, onRelinkFolder, onRemoved }: { pid: string; m: Media;
       <ul className="assets">
         {(Object.entries(m.assets) as [string, string][]).map(([k, s]) => (
           <li key={k}>
-            <span>{{ proxy: "Proxy de lecture", poster: "Vignette", strip: "Planche", waveform: "Forme d'onde" }[k]}</span>
+            <span>{
+                {
+                  proxy: "Proxy de lecture",
+                  poster: "Vignette",
+                  strip: "Planche",
+                  waveform: "Forme d'onde",
+                  analysis: "Analyse des plans",
+                  transcript: "Transcription",
+                }[k]
+              }</span>
             <span className={`state ${s}`}>{STATE_LABELS[s] ?? s}</span>
           </li>
         ))}
@@ -359,6 +488,8 @@ const STATE_LABELS: Record<string, string> = {
   error: "erreur",
   cancelled: "annulé",
   "n/a": "sans objet",
+  unavailable: "indisponible",
+  none: "pas de son",
 };
 
 const JOB_STATUS: Record<Job["status"], string> = {

@@ -67,3 +67,43 @@ def env(tmp_path, monkeypatch):
     get_settings.cache_clear()
     yield tmp_path
     get_settings.cache_clear()
+
+
+# ---------------------------------------------------------------- Phase 2
+class FakeTranscriber:
+    """Remplace Whisper dans les tests (le vrai modèle se télécharge sur le Mac)."""
+    name = "fake"
+    model = "fake"
+
+    SEGMENTS = [
+        {"start": 0.0, "end": 1.6, "text": " Euh bonjour bonjour tout le monde.", "avg_logprob": -0.2,
+         "no_speech_prob": 0.01, "compression_ratio": 1.1,
+         "words": [{"word": " Euh", "start": 0.0, "end": 0.3, "probability": 0.9},
+                   {"word": " bonjour", "start": 0.35, "end": 0.7, "probability": 0.95},
+                   {"word": " bonjour", "start": 0.75, "end": 1.1, "probability": 0.95},
+                   {"word": " tout", "start": 1.1, "end": 1.25, "probability": 0.99},
+                   {"word": " le", "start": 1.25, "end": 1.35, "probability": 0.99},
+                   {"word": " monde.", "start": 1.35, "end": 1.6, "probability": 0.99}]},
+        {"start": 2.5, "end": 3.5, "text": " C'est la remise des diplômes.", "avg_logprob": -0.3,
+         "no_speech_prob": 0.02, "compression_ratio": 1.2,
+         "words": [{"word": " C'est", "start": 2.5, "end": 2.7, "probability": 0.9},
+                   {"word": " la", "start": 2.7, "end": 2.8, "probability": 0.9},
+                   {"word": " remise", "start": 2.8, "end": 3.0, "probability": 0.9},
+                   {"word": " des", "start": 3.0, "end": 3.1, "probability": 0.9},
+                   {"word": " diplômes.", "start": 3.1, "end": 3.5, "probability": 0.9}]},
+        {"start": 3.5, "end": 4.0, "text": " Sous-titrage ST' 501", "avg_logprob": -0.4,
+         "no_speech_prob": 0.3, "compression_ratio": 1.0, "words": []},
+    ]
+
+    def transcribe(self, audio, on_progress, check):
+        check()
+        on_progress(1.0)
+        return {"segments": [dict(s) for s in self.SEGMENTS], "language": "fr"}
+
+
+@pytest.fixture(autouse=True)
+def fake_transcriber():
+    from studio_core import transcribe
+    transcribe.set_backend_factory(FakeTranscriber)
+    yield FakeTranscriber
+    transcribe.set_backend_factory(None)

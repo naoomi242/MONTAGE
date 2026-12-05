@@ -1,6 +1,6 @@
 // Client de l'API locale du moteur.
 
-export type AssetState = "pending" | "running" | "done" | "error" | "cancelled" | "n/a";
+export type AssetState = "pending" | "running" | "done" | "error" | "cancelled" | "n/a" | "unavailable" | "none";
 
 export interface MediaInfo {
   kind: "video" | "audio" | "image";
@@ -37,7 +37,57 @@ export interface Media {
   imported_at: number;
   info: MediaInfo;
   marks: { in?: number | null; out?: number | null };
-  assets: { proxy: AssetState; poster: AssetState; strip: AssetState; waveform: AssetState };
+  assets: { proxy: AssetState; poster: AssetState; strip: AssetState; waveform: AssetState; analysis: AssetState; transcript: AssetState };
+}
+
+export interface Shot {
+  id: string;
+  idx: number;
+  start: number;
+  end: number;
+  metrics: { sharpness: number; brightness: number; clipped: number; motion: number; shake: number; change: number };
+  flags: string[];
+  keyframes: { file: string; t: number }[];
+  dup_group: string | null;
+}
+
+export interface Word {
+  w: string;
+  s: number;
+  e: number;
+  p: number;
+}
+
+export interface Segment {
+  start: number;
+  end: number;
+  text: string;
+  words: Word[];
+}
+
+export interface Marker {
+  type: "hesitation" | "repetition" | "pause";
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface Analysis {
+  state: AssetState;
+  transcript_state: AssetState;
+  shots: Shot[];
+  silences: [number, number][];
+  loudness: { silence_ratio?: number };
+  transcript: { language: string; model: string; text: string; segments: Segment[]; markers: Marker[] } | null;
+  flag_labels: Record<string, string>;
+}
+
+export interface SearchHit {
+  media_id: string;
+  filename: string;
+  start: number;
+  end: number;
+  text: string;
 }
 
 export interface ProjectSummary {
@@ -145,6 +195,11 @@ export const api = {
   proxyUrl: (pid: string, mid: string) => `${P(pid)}/media/${mid}/proxy`,
   posterUrl: (pid: string, mid: string) => `${P(pid)}/media/${mid}/poster`,
   stripUrl: (pid: string, mid: string) => `${P(pid)}/media/${mid}/strip`,
+  analysis: (pid: string, mid: string) => call<Analysis>("GET", `${P(pid)}/media/${mid}/analysis`),
+  keyframeUrl: (pid: string, mid: string, file: string) => `${P(pid)}/media/${mid}/keyframes/${file}`,
+  analyzeAll: (pid: string) => call<{ analyze: number; transcribe: number }>("POST", `${P(pid)}/analyze`),
+  search: (pid: string, q: string) => call<SearchHit[]>("GET", `${P(pid)}/search?q=${encodeURIComponent(q)}`),
+  transcription: () => call<{ available: boolean; engine: string | null; model: string | null; downloaded?: boolean }>("GET", "/api/transcription"),
   waveform: (pid: string, mid: string) => call<{ rate: number; peaks: number[] }>("GET", `${P(pid)}/media/${mid}/waveform`),
 };
 

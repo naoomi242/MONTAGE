@@ -144,3 +144,28 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .log-row { display: grid; grid-template-columns: 160px 1fr; gap: 10px; }
 .log-row.error { color: var(--err); }
 .log-row.warning { color: var(--warn); }
+
+/* Phase 2 : analyse */
+.details-tabs { padding: 0; border-bottom: 1px solid var(--line); }
+.details-tabs button:disabled { opacity: .35; }
+.flag { display: inline-block; font-size: 11px; padding: 1px 7px; margin: 2px 4px 0 0; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--muted); }
+.flag.bad { background: rgba(255, 90, 90, .18); color: #ff9c9c; }
+.flag.warn { background: rgba(255, 190, 70, .18); color: #ffd27a; }
+.flag.info { background: rgba(124, 92, 255, .18); color: #c3b4ff; }
+.shots { display: flex; flex-direction: column; gap: 6px; }
+.shot { display: grid; grid-template-columns: 96px 1fr; gap: 8px; text-align: left; padding: 4px; align-items: center; }
+.shot img, .shot .thumb-placeholder { width: 96px; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; background: #000; }
+.shot.current { border-color: var(--accent-2); background: rgba(124, 92, 255, .12); }
+.shot-info { display: flex; flex-direction: column; gap: 2px; }
+.transcript { display: flex; flex-direction: column; gap: 4px; }
+.segment { margin: 0; font-size: 13px; line-height: 1.55; }
+.segment .tc { padding: 0 4px; font-size: 11px; color: var(--muted); }
+.word { cursor: pointer; border-radius: 3px; }
+.word:hover { background: rgba(255,255,255,.08); }
+.word.now { background: rgba(124, 92, 255, .45); }
+.word.hesitation { background: rgba(255, 190, 70, .25); }
+.word.repetition { background: rgba(255, 90, 90, .22); }
+.word.unsure { text-decoration: underline dotted var(--muted); }
+.hits { display: flex; flex-direction: column; gap: 4px; padding: 0 10px 10px; border-bottom: 1px solid var(--line); max-height: 40%; overflow: auto; }
+.hit { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 6px 8px; }
+.scrubber .shot-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, .35); pointer-events: none; }

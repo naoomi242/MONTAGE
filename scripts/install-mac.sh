@@ -28,6 +28,7 @@ export HOMEBREW_NO_ENV_HINTS=1
 # 3. Logiciel
 if [ -d "$DEST/.git" ]; then
   say "Mise à jour du logiciel"
+  git -C "$DEST" checkout -q -- apps/desktop/package-lock.json 2>/dev/null || true
   git -C "$DEST" pull --ff-only
 else
   say "Téléchargement du logiciel dans $DEST"

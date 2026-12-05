@@ -18,7 +18,7 @@ from .config import PROJECT_SUFFIX
 from .db import Database
 
 PROJECT_SCHEMA = "mavs.project/1"
-CACHE_DIRS = ("cache/proxies", "cache/posters", "cache/strips", "cache/waveforms", "timelines", "exports", "logs", "tmp")
+CACHE_DIRS = ("cache/proxies", "cache/posters", "cache/strips", "cache/waveforms", "cache/keyframes", "timelines", "exports", "logs", "tmp")
 
 
 class ProjectError(RuntimeError):
@@ -102,6 +102,9 @@ class Project:
 
     def waveform_path(self, media_id: str) -> Path:
         return self.output_path(f"cache/waveforms/{media_id}.json")
+
+    def keyframe_dir(self, media_id: str) -> Path:
+        return self.output_path(f"cache/keyframes/{media_id}")
 
     def close(self) -> None:
         self.db.close()

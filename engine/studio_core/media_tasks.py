@@ -119,6 +119,7 @@ def make_proxy(ctx: JobContext) -> None:
     tmp.replace(target)
     if info.kind == "video":
         ctx.runner.enqueue(ctx.project, "strip", ctx.job["media_id"], priority=6)
+        ctx.runner.enqueue(ctx.project, "analyze", ctx.job["media_id"], priority=7)
 
 
 @_guarded("strip_state")

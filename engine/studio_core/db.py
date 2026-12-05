@@ -49,6 +49,32 @@ CREATE TABLE IF NOT EXISTS jobs (
   finished_at REAL
 );
 CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, priority, created_at);
+CREATE TABLE IF NOT EXISTS shots (
+  id TEXT PRIMARY KEY,
+  media_id TEXT NOT NULL,
+  idx INTEGER NOT NULL,
+  start REAL NOT NULL,
+  end REAL NOT NULL,
+  metrics_json TEXT NOT NULL DEFAULT '{}',
+  flags_json TEXT NOT NULL DEFAULT '[]',
+  keyframes_json TEXT NOT NULL DEFAULT '[]',
+  dhash TEXT,
+  dup_group TEXT
+);
+CREATE INDEX IF NOT EXISTS shots_media ON shots(media_id, idx);
+CREATE TABLE IF NOT EXISTS audio_analysis (
+  media_id TEXT PRIMARY KEY,
+  silences_json TEXT NOT NULL DEFAULT '[]',
+  loudness_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS transcripts (
+  media_id TEXT PRIMARY KEY,
+  language TEXT,
+  model TEXT,
+  text TEXT NOT NULL DEFAULT '',
+  segments_json TEXT NOT NULL DEFAULT '[]',
+  created_at REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS oplog (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts REAL NOT NULL,
@@ -84,6 +110,10 @@ class Database:
         cols = {r[1] for r in self._conn.execute("PRAGMA table_info(media)")}
         if "marks_json" not in cols:
             self._conn.execute("ALTER TABLE media ADD COLUMN marks_json TEXT NOT NULL DEFAULT '{}'")
+        if "analysis_state" not in cols:
+            self._conn.execute("ALTER TABLE media ADD COLUMN analysis_state TEXT NOT NULL DEFAULT 'pending'")
+        if "transcript_state" not in cols:
+            self._conn.execute("ALTER TABLE media ADD COLUMN transcript_state TEXT NOT NULL DEFAULT 'pending'")
 
     def execute(self, sql: str, params: Iterable[Any] = ()) -> sqlite3.Cursor:
         with self._lock:

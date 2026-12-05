@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import os
 import time
 import uuid
@@ -79,13 +80,15 @@ def import_job(ctx: JobContext) -> None:
         na = "n/a"
         project.db.execute(
             "INSERT INTO media(id, path, filename, kind, fingerprint, size_bytes, mtime, info_json, status,"
-            " proxy_state, poster_state, strip_state, waveform_state, imported_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " proxy_state, poster_state, strip_state, waveform_state, analysis_state, transcript_state, imported_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 media_id, str(f), f.name, info.kind, fp, st.st_size, st.st_mtime, info.model_dump_json(), "ok",
                 "pending",
                 na if info.kind == "audio" else "pending",
                 "pending" if info.kind == "video" else na,
+                "pending" if info.has_audio else na,
+                na if info.kind == "image" else "pending",
                 "pending" if info.has_audio else na,
                 time.time(),
             ),
@@ -105,6 +108,38 @@ def _enqueue_derivatives(project: Project, runner: JobRunner, media_id: str, kin
     if has_audio:
         runner.enqueue(project, "waveform", media_id, priority=3)
     runner.enqueue(project, "proxy", media_id, priority=4)
+    if kind == "audio":
+        runner.enqueue(project, "analyze", media_id, priority=7)  # vidéo : lancée après le proxy
+    if has_audio:
+        runner.enqueue(project, "transcribe", media_id, priority=8)
+
+
+def enqueue_analysis(project: Project, runner: JobRunner, media_id: str | None = None) -> dict:
+    """(Re)lance l'analyse et la transcription des médias qui ne l'ont pas encore.
+
+    Sert aussi aux projets créés avant la Phase 2. Ne double jamais une tâche en attente.
+    """
+    busy = {(r["type"], r["media_id"]) for r in project.db.query(
+        "SELECT type, media_id FROM jobs WHERE status IN ('pending','running')")}
+    todo = ("pending", "error", "cancelled", "unavailable")
+    sql = "SELECT * FROM media WHERE status='ok'" + (" AND id=?" if media_id else "")
+    counts = {"analyze": 0, "transcribe": 0}
+    for row in project.db.query(sql, (media_id,) if media_id else ()):
+        info = json.loads(row["info_json"])
+        mid = row["id"]
+        if row["kind"] == "image":
+            continue
+        ready = row["kind"] == "audio" or row["proxy_state"] == "done"
+        if ready and row["analysis_state"] in todo and ("analyze", mid) not in busy:
+            runner.enqueue(project, "analyze", mid, priority=7)
+            counts["analyze"] += 1
+        elif row["kind"] == "video" and row["proxy_state"] in ("error", "cancelled") and ("proxy", mid) not in busy:
+            runner.enqueue(project, "proxy", mid, priority=4)  # l'analyse suivra le proxy
+            counts["analyze"] += 1
+        if info.get("has_audio") and row["transcript_state"] in todo and ("transcribe", mid) not in busy:
+            runner.enqueue(project, "transcribe", mid, priority=8)
+            counts["transcribe"] += 1
+    return counts
 
 
 def verify_media(project: Project) -> dict:
@@ -141,6 +176,7 @@ def _relink(project: Project, runner: JobRunner, media_id: str, new_path: Path, 
         for col, job in (("proxy_state", "proxy"), ("poster_state", "poster"), ("waveform_state", "waveform")):
             if row[col] in ("error", "pending"):
                 runner.enqueue(project, job, media_id, priority=4)
+        enqueue_analysis(project, runner, media_id)
     runner.bus.publish("media", project_id=project.id, media_id=media_id)
 
 
@@ -186,6 +222,11 @@ def remove_media(project: Project, media_id: str) -> None:
         raise KeyError(media_id)
     project.db.execute("UPDATE jobs SET status='cancelled' WHERE media_id=? AND status='pending'", (media_id,))
     project.db.execute("DELETE FROM media WHERE id=?", (media_id,))
+    for table in ("shots", "audio_analysis", "transcripts"):
+        project.db.execute(f"DELETE FROM {table} WHERE media_id=?", (media_id,))
+    kdir = project.keyframe_dir(media_id)
+    if kdir.is_dir():
+        shutil.rmtree(kdir, ignore_errors=True)
     for p in (project.proxy_path(media_id, row["kind"]), project.poster_path(media_id),
               project.strip_path(media_id), project.waveform_path(media_id)):
         p.unlink(missing_ok=True)
@@ -209,6 +250,8 @@ def public_media(row: dict) -> dict:
             "poster": row["poster_state"],
             "strip": row["strip_state"],
             "waveform": row["waveform_state"],
+            "analysis": row.get("analysis_state", "pending"),
+            "transcript": row.get("transcript_state", "pending"),
         },
     }
 

@@ -43,4 +43,6 @@ export const JOB_LABELS: Record<string, string> = {
   proxy: "Proxy",
   strip: "Planche de vignettes",
   waveform: "Forme d'onde",
+  analyze: "Analyse des plans",
+  transcribe: "Transcription",
 };

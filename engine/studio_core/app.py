@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -16,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, library, media_tasks
+from . import __version__, analysis, library, media_tasks, transcribe
 from .config import PROJECT_SUFFIX, get_settings
 from .events import EventBus
 from .jobs import JobRunner, public_job
@@ -62,6 +64,8 @@ class State:
         self.runner = JobRunner(s.workers, self.bus)
         media_tasks.register(self.runner)
         library.register(self.runner)
+        analysis.register(self.runner)
+        transcribe.register(self.runner)
         self.registry = Registry(s.data_dir)
         self.projects: dict[str, Project] = {}
         self.lock = threading.Lock()
@@ -274,6 +278,52 @@ def create_app() -> FastAPI:
     @app.get("/api/projects/{pid}/media/{mid}/waveform")
     def waveform(pid: str, mid: str):
         return _asset(state.get(pid).waveform_path(mid), "application/json")
+
+    # ------------------------------------------------------------- analyse
+    @app.get("/api/projects/{pid}/media/{mid}/analysis")
+    def media_analysis(pid: str, mid: str):
+        p = state.get(pid)
+        row = _media_row(p, mid)
+        shots = [analysis.public_shot(r) for r in
+                 p.db.query("SELECT * FROM shots WHERE media_id=? ORDER BY idx", (mid,))]
+        audio = p.db.query_one("SELECT * FROM audio_analysis WHERE media_id=?", (mid,))
+        tr = p.db.query_one("SELECT * FROM transcripts WHERE media_id=?", (mid,))
+        return {
+            "state": row["analysis_state"], "transcript_state": row["transcript_state"],
+            "shots": shots,
+            "silences": json.loads(audio["silences_json"]) if audio else [],
+            "loudness": json.loads(audio["loudness_json"]) if audio else {},
+            "transcript": transcribe.public_transcript(tr),
+            "flag_labels": analysis.FLAG_LABELS,
+        }
+
+    @app.get("/api/projects/{pid}/media/{mid}/keyframes/{name}")
+    def keyframe(pid: str, mid: str, name: str):
+        if not re.fullmatch(r"\d{4}_\d\.jpg", name):
+            raise HTTPException(404, "Image inconnue")
+        return _asset(state.get(pid).keyframe_dir(mid) / name, "image/jpeg")
+
+    @app.post("/api/projects/{pid}/analyze")
+    def analyze_all(pid: str):
+        p = state.get(pid)
+        counts = library.enqueue_analysis(p, state.runner)
+        p.db.log("media.analyze", f"Analyse demandée : {counts['analyze']} rush(s), "
+                 f"{counts['transcribe']} transcription(s)", **counts)
+        return counts
+
+    @app.get("/api/projects/{pid}/shots")
+    def all_shots(pid: str):
+        p = state.get(pid)
+        return [analysis.public_shot(r) | {"media_id": r["media_id"]}
+                for r in p.db.query("SELECT * FROM shots ORDER BY media_id, idx")]
+
+    @app.get("/api/projects/{pid}/search")
+    def search(pid: str, q: str):
+        return transcribe.search(state.get(pid), q)
+
+    @app.get("/api/transcription")
+    def transcription_status():
+        return transcribe.backend_status()
 
     # --------------------------------------------------------------- tâches
     @app.get("/api/projects/{pid}/jobs")

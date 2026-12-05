@@ -25,7 +25,7 @@ console.log("→ Génération des rushs synthétiques…");
 execFileSync(py, ["-c", `import sys; sys.path.insert(0, 'tests'); from conftest import build_fixtures; from pathlib import Path; build_fixtures(Path(${JSON.stringify(rushs)}))`], { cwd: engine, stdio: "inherit" });
 
 console.log("→ Démarrage du moteur…");
-const proc = spawn(py, ["-m", "studio_core"], {
+const proc = spawn(py, [join(here, "engine_fake_whisper.py")], {
   cwd: engine,
   env: { ...process.env, MAVS_PORT: String(port), MAVS_DATA_DIR: join(work, "data"), MAVS_PROJECTS_DIR: join(work, "projects"), MAVS_UI_DIR: join(root, "apps/desktop/dist") },
   stdio: ["ignore", "inherit", "inherit"],
@@ -115,6 +115,31 @@ try {
   await page.locator(".media-card", { hasText: "selfie_portrait.mov" }).click();
   await page.waitForFunction(() => document.querySelector(".screen video")?.videoHeight === 1280, null, { timeout: 20000 });
   check(true, "vidéo portrait affichée dans le bon sens (720×1280)");
+
+  // Phase 2 : plans, transcription, recherche dans ce qui est dit
+  await page.locator(".media-card", { hasText: "arrivee_1080p30.mp4" }).click();
+  await page.locator(".screen video").waitFor();
+  await page.getByRole("button", { name: /^Plans/ }).click();
+  await page.locator(".shot").first().waitFor({ timeout: 120000 });
+  const shotImgOk = await page.locator(".shot img").first().evaluate((img) => img.complete && img.naturalWidth > 0);
+  check(shotImgOk, `plans détectés avec images-clés (${await page.locator(".shot").count()} plan(s))`);
+  await page.getByRole("button", { name: "Transcription" }).click();
+  await page.locator(".word", { hasText: "diplômes" }).waitFor({ timeout: 120000 });
+  check((await page.locator(".word.hesitation").count()) >= 1 && (await page.locator(".word.repetition").count()) >= 1, "transcription avec hésitations et répétitions surlignées");
+  await page.locator(".word", { hasText: "diplômes" }).click();
+  await page.waitForTimeout(300);
+  const tw = await page.locator(".screen video").evaluate((v) => v.currentTime);
+  check(Math.abs(tw - 3.1) < 0.1, `clic sur un mot → lecture à cet instant (t=${tw.toFixed(2)})`);
+  await page.screenshot({ path: join(out, "4-transcription.png") });
+  await page.getByLabel("Rechercher").fill("diplomes");
+  await page.locator(".hit").first().waitFor();
+  const nHits = await page.locator(".hit").count();
+  await page.locator(".hit", { hasText: "ambiance_25fps.mp4" }).click();
+  await page.waitForFunction(() => document.querySelector(".details h2")?.textContent === "ambiance_25fps.mp4");
+  check(nHits >= 3, `recherche « diplomes » dans ce qui est dit : ${nHits} passage(s), clic → bon rush`);
+  await page.screenshot({ path: join(out, "5-recherche.png") });
+  await page.getByLabel("Rechercher").fill("");
+  await page.getByRole("button", { name: "Plans" }).first().waitFor();
 
   await page.getByRole("button", { name: "Journal" }).click();
   await page.locator(".log-row").first().waitFor();
