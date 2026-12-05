@@ -113,7 +113,7 @@ def create_app() -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173", "tauri://localhost", "http://tauri.localhost"],
+        allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
         allow_methods=["*"], allow_headers=["*"],
     )
 

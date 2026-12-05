@@ -31,4 +31,4 @@ Tout est **gratuit**. Aucune clé d'API ni abonnement requis pour la Phase 1.
 
 ## Prévu pour les phases suivantes (non installé)
 
-Ollama (MIT), modèles Qwen (Apache 2.0), mlx-whisper / faster-whisper (MIT), PySceneDetect (BSD), OpenCV (Apache 2.0), MediaPipe (Apache 2.0), librosa (ISC), DeepFilterNet (MIT/Apache), pyannote.audio (MIT, conditions Hugging Face), Tauri (MIT/Apache).
+Ollama (MIT), modèles Qwen (Apache 2.0), mlx-whisper / faster-whisper (MIT), PySceneDetect (BSD), OpenCV (Apache 2.0), MediaPipe (Apache 2.0), librosa (ISC), DeepFilterNet (MIT/Apache), pyannote.audio (MIT, conditions Hugging Face).

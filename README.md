@@ -5,7 +5,7 @@ Logiciel de montage vidéo assisté par IA, **local** (macOS), **gratuit** et **
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Analyse et architecture ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)) | ✅ validée |
-| 1 | Base : projets, import, bibliothèque, proxies, lecteur | ✅ livrée en mode local web, testée sous Linux ; **reste à tester sur ton Mac** |
+| 1 | Base : projets, import, bibliothèque, proxies, lecteur | ✅ livrée (site local), testée sous Linux ; **reste à tester sur ton Mac** |
 | 2 | Analyse intelligente (plans, transcription, catégories…) | à venir |
 | 3+ | Montage automatique, effets, musique, éditeur, export… | à venir |
 
@@ -21,7 +21,7 @@ Logiciel de montage vidéo assisté par IA, **local** (macOS), **gratuit** et **
 - Lecteur : lecture, image par image (←/→, Maj pour ±1 s), timecode, vitesse, forme d'onde cliquable, points d'entrée/sortie (I/O) enregistrés, lecture en boucle de la sélection.
 - Journal des opérations.
 
-Pas encore fait : l'empaquetage en application `.app` (Tauri). Pour l'instant l'interface s'ouvre dans ton navigateur, servie par le moteur local (`127.0.0.1` uniquement, rien n'est accessible depuis le réseau).
+C'est un **site local** : le moteur tourne sur ton Mac et l'interface s'ouvre dans ton navigateur (Safari, Chrome…). Il n'écoute que sur `127.0.0.1` : personne d'autre, même sur ton Wi-Fi, ne peut y accéder, et rien n'est envoyé sur Internet.
 
 ## Installation sur macOS
 
@@ -35,11 +35,9 @@ brew install ffmpeg python@3.12 node
 git clone https://github.com/naoomi242/montage.git && cd MONTAGE
 ```
 
-```bash
-./scripts/start.sh
-```
+Ensuite, pour lancer le site : **double-clique sur `Lancer MY AI VIDEO STUDIO.command`** dans le Finder (ou tape `./scripts/start.sh` dans le Terminal).
 
-Le premier lancement installe les dépendances (quelques minutes), puis ouvre `http://127.0.0.1:8765` dans ton navigateur. `Ctrl+C` dans le terminal arrête le moteur.
+Le premier lancement installe les dépendances (quelques minutes), puis ouvre `http://127.0.0.1:8765` dans ton navigateur. Pour arrêter : ferme la fenêtre du Terminal (ou `Ctrl+C`). Tant que le Terminal est ouvert, tu peux rouvrir le site à l'adresse `http://127.0.0.1:8765`.
 
 ## Tests
 

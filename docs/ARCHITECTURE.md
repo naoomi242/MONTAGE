@@ -47,7 +47,7 @@ Le principe d'architecture qui en découle :
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│  APPLICATION DESKTOP (Tauri 2)                                        │
+│  SITE LOCAL (navigateur sur http://127.0.0.1:8765)                    │
 │  ┌────────────────────────────────────────────────────────────────┐  │
 │  │ UI React + TypeScript                                          │  │
 │  │ Projets · Bibliothèque · AI Editor · Timeline · Aperçu · Chat  │  │
@@ -132,7 +132,7 @@ MonProjet.mavs/
 
 ### 2.4 Aperçu
 
-- Lecture dans l'interface via `<video>` sur les **proxies H.264** (lisibles partout, y compris dans la WebView de Tauri). Les originaux HEVC/ProRes ne sont jamais lus directement par l'interface.
+- Lecture dans l'interface via `<video>` sur les **proxies H.264** (lisibles par tous les navigateurs). Les originaux HEVC/ProRes ne sont jamais lus directement par l'interface.
 - Effets simples (texte, zoom, fondus) simulés en direct par canvas/WebGL.
 - **Rendu d'aperçu exact** en arrière-plan (basse résolution) pour les passages à effets lourds — indicateur « rendu à jour / à recalculer » sur la timeline.
 
@@ -142,7 +142,7 @@ MonProjet.mavs/
 
 | Domaine | Choix | Pourquoi | Alternatives écartées |
 |---|---|---|---|
-| Coque desktop | **Tauri 2** (Rust) | Léger (~10 Mo vs ~150 Mo Electron), accès fichiers natif, gère un processus « sidecar » Python, multiplateforme. | Electron (plus lourd, mais WebView plus homogène : repli possible). |
+| Forme du logiciel | **Site local** : le moteur Python sert l'interface sur `127.0.0.1`, ouverte dans le navigateur ; lanceur double-clic `.command` | Le plus simple à installer et à faire évoluer, aucune compilation. Limite : un navigateur ne donne pas le chemin des fichiers glissés, d'où l'explorateur de fichiers intégré. | Application `.app` Tauri/Electron (abandonnée à ta demande, le 5 décembre 2026). |
 | Interface | **React + TypeScript + Vite**, état **Zustand**, composants maison pour la timeline (canvas) | Écosystème riche, timeline performante en canvas plutôt qu'en DOM. | Svelte (moins de bibliothèques vidéo). |
 | Moteur | **Python 3.12+**, **FastAPI**, **Pydantic** | Tout l'écosystème IA/vidéo est en Python ; Pydantic = contrats de données stricts entre agents. | Node (pas d'écosystème ML). |
 | Traitement vidéo/audio | **FFmpeg 6+** (CLI piloté) + **ffprobe** | Référence absolue ; vérifié dans l'environnement : `libx264`, `libx265`, `prores_ks`, `xfade`, `zoompan`, `lut3d`, `loudnorm`, `silencedetect`, `scdet`, `blurdetect`, `arnndn`, `ass`. | MoviePy : pratique mais lent et gourmand en mémoire sur de gros fichiers ; inutile si on compile vers FFmpeg. |
@@ -243,7 +243,7 @@ Le « prix » est payé en **calcul local** : sur un Mac Apple Silicon, la trans
 | Phase | Contenu | Difficulté | Risque principal |
 |---|---|---|---|
 | 0 | Analyse & architecture | — | — |
-| 1 | Base : app, projets, import, bibliothèque, lecture | ★★☆☆☆ | Empaquetage Tauri + sidecar Python |
+| 1 | Base : app, projets, import, bibliothèque, lecture | ★★☆☆☆ | Installation sur le Mac |
 | 2 | Analyse intelligente | ★★★☆☆ | Temps de calcul sans GPU, qualité des catégories |
 | 3 | Premier moteur de montage + export | ★★★★☆ | **Qualité narrative**, précision des points de coupe, synchro A/V |
 | 4 | Effets, transitions, textes, étalonnage, audio | ★★★★☆ | Parité aperçu/rendu, performance des shaders |
@@ -259,14 +259,14 @@ Le « prix » est payé en **calcul local** : sur un Mac Apple Silicon, la trans
 ## 8. Plan de développement détaillé
 
 ### Phase 1 — Base du logiciel
-1. Monorepo : `apps/desktop` (Tauri + React), `engine/` (Python, package `studio_core`), `docs/`, `tests/fixtures/` (rushs de test générés par FFmpeg).
+1. Monorepo : `apps/desktop` (interface React), `engine/` (Python, package `studio_core`), `docs/`, `tests/fixtures/` (rushs de test générés par FFmpeg).
 2. Moteur : FastAPI, configuration, journalisation (fichier + interface), file de tâches persistante avec reprise.
 3. Projets : création / ouverture / sauvegarde automatique (`project.json` + `project.db`), liste des projets récents.
 4. Import : glisser-déposer de fichiers/dossiers → `ffprobe` (durée, résolution, fps, codec, rotation, audio, HDR) → enregistrement par **référence + empreinte** ; détection des fichiers déplacés/manquants.
 5. Proxies H.264 720p + miniatures + forme d'onde, en tâche de fond avec progression.
 6. Bibliothèque média : grille, filtres (type, durée, résolution), recherche par nom, détail d'un média.
 7. Lecteur : lecture du proxy, image par image, points d'entrée/sortie.
-8. Lancement de l'app : le processus Tauri démarre le moteur Python, contrôle de santé, arrêt propre.
+8. Lancement : script `start.sh` + lanceur double-clic, le moteur sert l'interface et ouvre le navigateur.
 
 ### Phase 2 — Analyse intelligente
 Détection de plans · images-clés · qualité (flou, exposition, tremblement) · doublons · transcription mot à mot · silences/hésitations · locuteurs (optionnel) · embeddings + catégories + recherche en langage naturel dans la bibliothèque · regroupement de visages · description des plans (cloud avec consentement, ou local) · score de « moments forts ». Écran de consentement et réglages de confidentialité.
@@ -319,7 +319,7 @@ Architecture validée avec les contraintes du §11. Reste à préciser : **puce 
 | Décision | Changement dans l'architecture |
 |---|---|
 | Rien de payant | API Claude remplacée par **Ollama local** ; musique : sources gratuites seulement ; aucun abonnement. |
-| macOS | Encodeurs VideoToolbox, mlx-whisper, données de l'app dans `~/Library/Application Support/MyAIVideoStudio`, empaquetage `.app` via Tauri. |
+| macOS | Encodeurs VideoToolbox, mlx-whisper, données de l'app dans `~/Library/Application Support/MyAIVideoStudio`, lanceur `.command` à double-cliquer. |
 | Rushs en français | Whisper forcé en `fr` ; prompts des agents rédigés en français ; détection des hésitations françaises (« euh », « bah », « du coup »…). |
 | Pas de rushs réels pour l'instant | Phases 1–2 testées sur des **rushs synthétiques** générés par FFmpeg (mire, sons, parole de synthèse) ; la validation sur le Graduation Recap viendra quand tu auras les fichiers. |
-| Mode de livraison de la Phase 1 | L'app tourne d'abord en **mode local web** : `./scripts/start.sh` démarre le moteur, qui sert l'interface sur `http://127.0.0.1:8765`. L'empaquetage Tauri `.app` vient ensuite, car je ne peux pas compiler ni tester une app macOS depuis mon environnement Linux : je le ferai quand tu pourras la tester. |
+| Site local plutôt qu'application (décision du 5 décembre 2026, après la Phase 1) | Pas d'application `.app` : le logiciel reste un **site local** servi par le moteur sur `http://127.0.0.1:8765`, lancé par double-clic sur `Lancer MY AI VIDEO STUDIO.command`. Tauri est retiré de l'architecture. |
