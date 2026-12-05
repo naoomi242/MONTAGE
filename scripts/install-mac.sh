@@ -35,14 +35,8 @@ else
 fi
 chmod +x "$DEST/scripts/"*.sh "$DEST/"*.command
 
-# 4. Raccourci sur le Bureau
-SHORTCUT="$HOME/Desktop/MY AI VIDEO STUDIO.command"
-cat > "$SHORTCUT" <<SH
-#!/usr/bin/env bash
-exec "$DEST/scripts/start.sh"
-SH
-chmod +x "$SHORTCUT"
-say "Raccourci créé sur le Bureau : « MY AI VIDEO STUDIO » (double-clic pour lancer)"
+# 4. Application avec icône sur le Bureau
+"$DEST/scripts/make-mac-app.sh"
 
 # 5. Lancement
 say "Premier lancement (installation des dépendances, puis le site s'ouvre dans ton navigateur)"

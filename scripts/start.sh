@@ -5,6 +5,14 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Lancé par double-clic, le Terminal ne charge pas toujours le PATH de Homebrew
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 PORT="${MAVS_PORT:-8765}"
+URL="http://127.0.0.1:$PORT"
+
+# Déjà lancé ? On ouvre simplement le site.
+if curl -s -m 1 --noproxy "*" "$URL/api/health" >/dev/null 2>&1; then
+  echo "MY AI VIDEO STUDIO tourne déjà → $URL"
+  [[ "$(uname)" == "Darwin" ]] && open "$URL"
+  exit 0
+fi
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "❌ $1 introuvable. $2"; exit 1; }; }
 need ffmpeg "Installe-le avec : brew install ffmpeg"
@@ -41,7 +49,6 @@ if [ ! -f dist/index.html ] || [ -n "$(find src index.html -newer dist/index.htm
   npm run build --silent
 fi
 
-URL="http://127.0.0.1:$PORT"
 if [[ "$(uname)" == "Darwin" ]]; then
   (sleep 2 && open "$URL") &
 fi

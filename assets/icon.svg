@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a1d5c"/>
+      <stop offset="0.55" stop-color="#15121f"/>
+      <stop offset="1" stop-color="#0b0a10"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9ccff"/>
+      <stop offset="0.5" stop-color="#a58bff"/>
+      <stop offset="1" stop-color="#6d4cff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#7c5cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffd27a"/>
+    </linearGradient>
+  </defs>
+  <!-- Fond arrondi (grille macOS : 824 px dans 1024) -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="2"/>
+  <circle cx="512" cy="480" r="330" fill="url(#glow)"/>
+  <!-- Pellicule stylisée -->
+  <g fill="#ffffff" fill-opacity="0.10">
+    <rect x="190" y="230" width="644" height="40" rx="8"/>
+    <rect x="190" y="694" width="644" height="40" rx="8"/>
+  </g>
+  <g fill="#0b0a10" fill-opacity="0.9">
+    <rect x="215" y="240" width="34" height="20" rx="5"/><rect x="295" y="240" width="34" height="20" rx="5"/>
+    <rect x="375" y="240" width="34" height="20" rx="5"/><rect x="455" y="240" width="34" height="20" rx="5"/>
+    <rect x="535" y="240" width="34" height="20" rx="5"/><rect x="615" y="240" width="34" height="20" rx="5"/>
+    <rect x="695" y="240" width="34" height="20" rx="5"/><rect x="775" y="240" width="34" height="20" rx="5"/>
+    <rect x="215" y="704" width="34" height="20" rx="5"/><rect x="295" y="704" width="34" height="20" rx="5"/>
+    <rect x="375" y="704" width="34" height="20" rx="5"/><rect x="455" y="704" width="34" height="20" rx="5"/>
+    <rect x="535" y="704" width="34" height="20" rx="5"/><rect x="615" y="704" width="34" height="20" rx="5"/>
+    <rect x="695" y="704" width="34" height="20" rx="5"/><rect x="775" y="704" width="34" height="20" rx="5"/>
+  </g>
+  <!-- Bouton lecture -->
+  <path d="M430 352 C430 330 452 318 471 329 L668 452 C686 463 686 489 668 500 L471 623 C452 634 430 622 430 600 Z" fill="url(#play)"/>
+  <!-- Étincelle IA -->
+  <path d="M736 300 C744 340 756 352 796 360 C756 368 744 380 736 420 C728 380 716 368 676 360 C716 352 728 340 736 300 Z" fill="url(#spark)"/>
+  <path d="M800 440 C804 460 810 466 830 470 C810 474 804 480 800 500 C796 480 790 474 770 470 C790 466 796 460 800 440 Z" fill="url(#spark)" opacity="0.85"/>
+  <!-- Timeline -->
+  <g>
+    <rect x="300" y="784" width="424" height="18" rx="9" fill="#ffffff" fill-opacity="0.12"/>
+    <rect x="300" y="784" width="250" height="18" rx="9" fill="#a58bff"/>
+    <circle cx="550" cy="793" r="20" fill="#ffffff"/>
+  </g>
+</svg>
