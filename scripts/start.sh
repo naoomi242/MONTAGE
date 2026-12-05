@@ -2,20 +2,27 @@
 # Lance MY AI VIDEO STUDIO en mode local : le moteur sert l'interface sur http://127.0.0.1:8765
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Lancé par double-clic, le Terminal ne charge pas toujours le PATH de Homebrew
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 PORT="${MAVS_PORT:-8765}"
 
 need() { command -v "$1" >/dev/null 2>&1 || { echo "❌ $1 introuvable. $2"; exit 1; }; }
 need ffmpeg "Installe-le avec : brew install ffmpeg"
-need python3 "Installe Python 3.11+ : brew install python@3.12"
+PY="$(command -v python3.13 || command -v python3.12 || command -v python3.11 || command -v python3 || true)"
+[ -n "$PY" ] || { echo "❌ Python introuvable. Installe-le avec : brew install python@3.12"; exit 1; }
 need node "Installe Node.js 20+ : brew install node"
 
-python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
+"$PY" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
   || { echo "❌ Python 3.11 ou plus récent requis (brew install python@3.12)"; exit 1; }
+# Un environnement créé avec un Python trop ancien est recréé
+if [ -x "$ROOT/engine/.venv/bin/python" ] && ! "$ROOT/engine/.venv/bin/python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)'; then
+  rm -rf "$ROOT/engine/.venv"
+fi
 
 cd "$ROOT/engine"
 if [ ! -x .venv/bin/python ]; then
   echo "→ Création de l'environnement Python…"
-  python3 -m venv .venv
+  "$PY" -m venv .venv
 fi
 if [ ! -f .venv/.installed ] || [ pyproject.toml -nt .venv/.installed ]; then
   echo "→ Installation des dépendances du moteur…"
