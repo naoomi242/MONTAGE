@@ -23,21 +23,17 @@ Logiciel de montage vidéo assisté par IA, **local** (macOS), **gratuit** et **
 
 C'est un **site local** : le moteur tourne sur ton Mac et l'interface s'ouvre dans ton navigateur (Safari, Chrome…). Il n'écoute que sur `127.0.0.1` : personne d'autre, même sur ton Wi-Fi, ne peut y accéder, et rien n'est envoyé sur Internet.
 
-## Installation sur macOS
+## Installation sur macOS (une seule commande)
 
-Il faut une seule fois [Homebrew](https://brew.sh), puis :
-
-```bash
-brew install ffmpeg python@3.12 node
-```
+Ouvre le **Terminal** (`Cmd + Espace`, tape « Terminal », Entrée), colle cette ligne, appuie sur Entrée :
 
 ```bash
-git clone https://github.com/naoomi242/montage.git && cd MONTAGE
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/naoomi242/montage/claude/peaceful-pascal-ffn1iw/scripts/install-mac.sh)"
 ```
 
-Ensuite, pour lancer le site : **double-clique sur `Lancer MY AI VIDEO STUDIO.command`** dans le Finder (ou tape `./scripts/start.sh` dans le Terminal).
+Elle installe tout (Homebrew si besoin, FFmpeg, Python, Node, Git), télécharge le logiciel dans `~/montage`, crée un raccourci **MY AI VIDEO STUDIO** sur le Bureau, puis ouvre le site dans ton navigateur. Ne colle rien d'autre tant qu'elle n'est pas terminée.
 
-Le premier lancement installe les dépendances (quelques minutes), puis ouvre `http://127.0.0.1:8765` dans ton navigateur. Pour arrêter : ferme la fenêtre du Terminal (ou `Ctrl+C`). Tant que le Terminal est ouvert, tu peux rouvrir le site à l'adresse `http://127.0.0.1:8765`.
+Ensuite : **double-clic sur le raccourci du Bureau**. Pour arrêter : ferme la fenêtre du Terminal. Relancer la même commande met le logiciel à jour.
 
 ## Tests
 
