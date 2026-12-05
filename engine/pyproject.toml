@@ -10,6 +10,8 @@ dependencies = [
   "numpy>=1.26",
   "opencv-python-headless>=4.9",
   "scenedetect>=0.6.4",
+  # Textes et sous-titres dessinés en images (le FFmpeg de Homebrew n'a plus libass)
+  "pillow>=10",
   # Transcription sur Mac Apple Silicon (GPU de la puce, via MLX)
   "mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
 ]

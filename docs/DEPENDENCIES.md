@@ -21,6 +21,7 @@ Tout est **gratuit**. Aucun abonnement. Seule clé facultative : l'API YouTube D
 | numpy | calcul des formes d'onde, analyse d'image | BSD |
 | opencv-python-headless | netteté, luminosité, mouvement, images-clés | Apache 2.0 (contient FFmpeg LGPL) |
 | scenedetect (PySceneDetect) | découpage en plans | BSD-3 |
+| pillow | dessin des textes et sous-titres (le FFmpeg de Homebrew n'inclut plus libass, donc pas de filtre « subtitles » ni « drawtext ») | MIT-CMU (HPND) |
 | mlx-whisper (Mac Apple Silicon uniquement) | transcription sur la puce Apple ; tire mlx, torch, numba, tiktoken, huggingface_hub, scipy | MIT (dépendances MIT/BSD/Apache) |
 | faster-whisper (option `whisper-cpu`, autres machines) | transcription sur processeur | MIT |
 | pytest, httpx (dev) | tests | MIT / BSD |

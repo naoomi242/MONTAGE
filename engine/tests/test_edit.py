@@ -311,3 +311,30 @@ def test_no_shots_no_timeline(env):
         pid = client.post("/api/projects", json={"name": "Vide"}).json()["id"]
         r = client.post(f"/api/projects/{pid}/timelines/auto", json={"name": "x"})
         assert r.status_code == 400 and "analys" in r.json()["detail"]
+
+
+def test_text_overlay_without_libass(tmp_path):
+    """Les textes sont dessinés par Pillow et superposés par « overlay » : aucun besoin de libass
+    (absent du FFmpeg de Homebrew)."""
+    from studio_core import text_render as TR
+    from studio_core import render as R
+    assert "subtitles" not in Path(R.__file__).read_text() and "drawtext" not in Path(R.__file__).read_text()
+    st = TR.styles(640, 360, R.SAFE["default"], "#FFFFFF", "#F5C542")
+    ev = [{"text": "Promo 2026", "start": 0.5, "end": 2.0, "style": st["title"], "fade": 0.3},
+          {"text": "Et voilà les diplômés, félicitations à toutes et à tous !", "start": 1.0, "end": 3.0,
+           "style": st["caption"], "fade": 0.0}]
+    lst = TR.build_overlay(ev, 640, 360, 4.0, tmp_path / "t")
+    out = tmp_path / "o.mp4"
+    _ff("-f", "lavfi", "-i", "color=c=black:s=640x360:r=30:d=4", "-f", "concat", "-safe", "0", "-i", str(lst),
+        "-filter_complex", "[1:v]fps=30,format=rgba,setpts=PTS-STARTPTS[t];[0:v][t]overlay=0:0:eof_action=pass,"
+        "format=yuv420p[v]", "-map", "[v]", "-t", "4", str(out))
+
+    def frame(t):
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(out), "-frames:v", "1", "-f", "rawvideo",
+                              "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+        return np.frombuffer(raw, np.uint8).reshape(360, 640)
+
+    f_title, f_cap, f_none = frame(1.5), frame(2.5), frame(3.6)
+    assert f_title[150:210].max() > 200          # titre au centre
+    assert f_cap[150:210].max() < 60 and f_cap[250:340].max() > 200   # titre parti, sous-titre en bas
+    assert f_none.max() < 40                     # plus rien après la fin

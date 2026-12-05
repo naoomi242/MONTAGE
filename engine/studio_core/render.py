@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 from . import ffmpeg as ff
+from . import text_render as TR
 from . import timeline as T
 from .config import get_settings
 from .jobs import JobContext, JobRunner
@@ -167,25 +168,6 @@ def segment(project, tl: dict, clip: dict, w: int, h: int, fps: int, preview: bo
 
 
 # --------------------------------------------------------------- textes
-def _ass_color(hex_color: str, alpha: int = 0) -> str:
-    h = (hex_color or "#FFFFFF").lstrip("#")
-    if not re.fullmatch(r"[0-9a-fA-F]{6}", h):
-        h = "FFFFFF"
-    r, g, b = h[0:2], h[2:4], h[4:6]
-    return f"&H{alpha:02X}{b}{g}{r}".upper()
-
-
-def _ts(t: float) -> str:
-    t = max(0.0, t)
-    hh, rem = divmod(t, 3600)
-    mm, ss = divmod(rem, 60)
-    return f"{int(hh)}:{int(mm):02d}:{ss:05.2f}"
-
-
-def _esc(text: str) -> str:
-    return text.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", "\\N")
-
-
 def caption_events(project, tl: dict) -> list[tuple[float, float, str]]:
     """Sous-titres à partir de la transcription des plans qui gardent leur son (mot à mot)."""
     lay = T.layout(tl)
@@ -213,52 +195,21 @@ def caption_events(project, tl: dict) -> list[tuple[float, float, str]]:
     return out
 
 
-def build_ass(project, tl: dict, w: int, h: int, safe_key: str) -> str | None:
+def text_events(project, tl: dict, w: int, h: int, safe_key: str) -> list[dict]:
+    """Textes de la timeline et sous-titres, prêts à dessiner (voir text_render)."""
     texts = tl.get("texts", [])
     caps = caption_events(project, tl) if tl.get("captions") else []
-    if not texts and not caps:
-        return None
-    sz = SAFE.get(safe_key, SAFE["default"])
-    unit = min(w, h)
-    font = tl.get("font") or "Avenir Next"
-    white, accent = _ass_color(tl.get("title_color", "#FFFFFF")), _ass_color(tl.get("accent_color", "#F5C542"))
-    black = "&H00000000"
-    shadow = "&H64000000"
-    side = int(w * sz["side"])
-    styles = [
-        ("Title", font, unit * 0.085, white, 1, 0, 2, 5, side, int(h * 0.1)),
-        ("Section", font, unit * 0.055, accent, 1, 0, 2, 8, side, int(h * sz["top"]) + int(unit * 0.02)),
-        ("Lower", font, unit * 0.045, white, 1, 0, 2, 1, side, int(h * sz["bottom"])),
-        ("End", font, unit * 0.07, white, 1, 0, 2, 5, side, int(h * 0.1)),
-        ("Free", font, unit * 0.05, white, 1, 2, 1, 2, side, int(h * sz["bottom"])),
-        ("Caption", font, unit * (0.058 if w < h else 0.05), white, 1, 3, 0, 2, side,
-         int(h * (sz["bottom"] + (0.06 if w < h else 0.0)))),
-    ]
-    lines = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0",
-             "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
-             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, "
-             "Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
-             "Alignment, MarginL, MarginR, MarginV, Encoding"]
-    for name, fn, size, col, bold, outline, sh, align, ml, mv in styles:
-        lines.append(f"Style: {name},{fn},{int(size)},{col},{accent},{black},{shadow},{-1 if bold else 0},0,0,0,"
-                     f"100,100,0,0,1,{outline},{sh},{align},{ml},{ml},{mv},1")
-    lines += ["", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    st = TR.styles(w, h, SAFE.get(safe_key, SAFE["default"]), tl.get("title_color"), tl.get("accent_color"))
     creative = tl.get("intensity") == "creative"
-    style_map = {"title": "Title", "section": "Section", "lower": "Lower", "end": "End", "free": "Free"}
+    out = []
     for x in texts:
-        st = style_map.get(x.get("style"), "Free")
-        anim = "{\\fad(350,350)}"
-        if creative:
-            anim = "{\\fad(120,200)\\fscx80\\fscy80\\t(0,220,\\fscx100\\fscy100)}"
-        txt = _esc(x["text"])
-        if creative and st in ("Title", "Section"):
-            txt = txt.upper()
-        lines.append(f"Dialogue: 1,{_ts(x['start'])},{_ts(x['start'] + x['duration'])},{st},,0,0,0,,{anim}{txt}")
+        key = x.get("style") if x.get("style") in st else "free"
+        txt = x["text"].upper() if creative and key in ("title", "section") else x["text"]
+        out.append({"text": txt, "start": float(x["start"]), "end": float(x["start"]) + float(x["duration"]),
+                    "style": st[key], "fade": 0.12 if creative else 0.35})
     for a, b, txt in caps:
-        t = _esc(txt.upper() if creative else txt)
-        anim = "{\\fscx90\\fscy90\\t(0,120,\\fscx100\\fscy100)}" if creative else ""
-        lines.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Caption,,0,0,0,,{anim}{t}")
-    return "\n".join(lines) + "\n"
+        out.append({"text": txt.upper() if creative else txt, "start": a, "end": b, "style": st["caption"], "fade": 0.0})
+    return out
 
 
 # ------------------------------------------------------------ encodage
@@ -355,17 +306,23 @@ def render(project, tl: dict, preset: str, out: Path, with_music: bool = True,
         # fondus d'ouverture et de fin
         fi, fo = (0.2, 0.6) if tl.get("intensity") == "creative" else (0.5, 1.0)
         vchain = [f"fade=t=in:st=0:d={fi}", f"fade=t=out:st={max(0, total - fo):.3f}:d={fo}"]
-        ass = build_ass(project, tl, w, h, PRESETS.get(preset, {}).get("safe", "default"))
-        if ass:
-            (tmpdir / "textes.ass").write_text(ass, encoding="utf-8")
-            vchain.append("subtitles=textes.ass")
-        vchain += ["format=yuv420p"]
-        fc.append(f"{cur_v}{','.join(vchain)}[vout]")
+        events = text_events(project, tl, w, h, PRESETS.get(preset, {}).get("safe", "default"))
+        lst = TR.build_overlay(events, w, h, total, tmpdir / "textes")
+        if lst:
+            ti = n
+            n_extra = 1
+            args += ["-f", "concat", "-safe", "0", "-i", str(lst)]
+            fc.append(f"{cur_v}{','.join(vchain)}[vbase]")
+            fc.append(f"[{ti}:v]fps={fps},format=rgba,setpts=PTS-STARTPTS[txt]")
+            fc.append("[vbase][txt]overlay=0:0:eof_action=pass:format=auto,format=yuv420p[vout]")
+        else:
+            n_extra = 0
+            fc.append(f"{cur_v}{','.join(vchain + ['format=yuv420p'])}[vout]")
         fc.append(f"{cur_a}afade=t=in:d={fi},afade=t=out:st={max(0, total - fo):.3f}:d={fo}[voice]")
         mix = ["[voice]"]
         m = tl.get("music") if with_music else None
         if m and Path(m["path"]).exists():
-            mi = n
+            mi = n + n_extra
             args += ["-ss", f"{float(m.get('offset', 0)):.3f}", "-t", f"{total + 1:.3f}", "-i", m["path"]]
             mvol = float(m.get("volume", 0.8))
             fc.append(f"[{mi}:a]aresample=48000,aformat=channel_layouts=stereo,volume={mvol:.3f},"
