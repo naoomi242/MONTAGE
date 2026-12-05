@@ -45,4 +45,8 @@ export const JOB_LABELS: Record<string, string> = {
   waveform: "Forme d'onde",
   analyze: "Analyse des plans",
   transcribe: "Transcription",
+  describe: "Description des plans",
+  autoedit: "Montage automatique",
+  preview: "Aperçu du montage",
+  export: "Export",
 };

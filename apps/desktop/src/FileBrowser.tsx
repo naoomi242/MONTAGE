@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type FsListing } from "./api";
 import { formatBytes } from "./format";
 
@@ -23,16 +23,19 @@ export default function FileBrowser({
   const [error, setError] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
 
+  const reqId = useRef(0);
   const go = (path?: string) => {
     setError(null);
+    const id = ++reqId.current;
     api
       .fsList(path)
       .then((l) => {
+        if (id !== reqId.current) return; // une réponse plus ancienne arrive après la dernière demande
         setListing(l);
         setTyped(l.path);
         if (mode !== "import") setSelected(new Set());
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => id === reqId.current && setError(e.message));
   };
   useEffect(() => go(), []); // eslint-disable-line react-hooks/exhaustive-deps
 

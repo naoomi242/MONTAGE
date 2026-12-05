@@ -73,6 +73,19 @@ if [ ! -f dist/index.html ] || [ -n "$(find src index.html -newer dist/index.htm
   npm run build --silent
 fi
 
+# IA locale (Ollama) : facultative. Installée une fois si Homebrew est là, puis lancée en arrière-plan.
+if [[ "$(uname)" == "Darwin" ]] && [ -z "${MAVS_NO_OLLAMA:-}" ]; then
+  BREW="$(command -v brew || ls /opt/homebrew/bin/brew /usr/local/bin/brew 2>/dev/null | head -1 || true)"
+  if ! command -v ollama >/dev/null 2>&1 && [ -n "$BREW" ] && [ ! -f "$ROOT/engine/.venv/.ollama-tried" ]; then
+    echo "→ Installation de l'IA locale (Ollama, une seule fois)…"
+    touch "$ROOT/engine/.venv/.ollama-tried"
+    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 "$BREW" install ollama >/dev/null 2>&1 || echo "   (Ollama non installé : l'outil marche quand même, sans IA locale)"
+  fi
+  if command -v ollama >/dev/null 2>&1 && ! curl -s -m 1 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
+    { [ -n "$BREW" ] && "$BREW" services start ollama >/dev/null 2>&1; } || (nohup ollama serve >/dev/null 2>&1 &)
+  fi
+fi
+
 if [[ "$(uname)" == "Darwin" ]]; then
   (sleep 2 && open "$URL") &
 fi

@@ -4,6 +4,8 @@ import { api, subscribeEvents, type Analysis, type Job, type LogEntry, type Medi
 import FileBrowser from "./FileBrowser";
 import { formatBytes, formatDate, formatDuration, JOB_LABELS } from "./format";
 import Player from "./Player";
+import MontageView from "./MontageView";
+import { MusicView, SettingsView, TrendsView } from "./LibraryViews";
 
 type Filter = "all" | "video" | "audio" | "image" | "problems";
 type Sort = "imported" | "name" | "duration";
@@ -27,6 +29,7 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
   const [seekRequest, setSeekRequest] = useState<{ t: number; n: number } | null>(null);
   const [playhead, setPlayhead] = useState(0);
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [view, setView] = useState<"rushs" | "montage" | "musique" | "tendances" | "reglages">("rushs");
 
   const refresh = useCallback(() => {
     api.media(pid).then(setMedia);
@@ -41,6 +44,7 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
       subscribeEvents(
         (e) => {
           if (e.project_id !== pid) return;
+          if (e.event !== "job" && e.event !== "media" && e.event !== "media_removed") return;
           if (e.event === "job") {
             setJobs((prev) => {
               const i = prev.findIndex((j) => j.id === e.job.id);
@@ -165,7 +169,28 @@ export default function ProjectView({ initial, onClose }: { initial: ProjectSumm
         </div>
       )}
 
-      <div className="workspace">
+      <nav className="views">
+        {(
+          [
+            ["rushs", "Rushs"],
+            ["montage", "Montage"],
+            ["musique", "Musique"],
+            ["tendances", "Tendances"],
+            ["reglages", "Réglages IA"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} className={view === k ? "on" : ""} onClick={() => setView(k)}>
+            {l}
+          </button>
+        ))}
+      </nav>
+
+      {view === "montage" && <MontageView pid={pid} media={media} jobs={jobs} />}
+      {view === "musique" && <MusicView />}
+      {view === "tendances" && <TrendsView />}
+      {view === "reglages" && <SettingsView />}
+
+      <div className="workspace" hidden={view !== "rushs"}>
         <aside className="library">
           <div className="library-tools">
             <input placeholder="Rechercher un fichier ou une phrase dite…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Rechercher" />

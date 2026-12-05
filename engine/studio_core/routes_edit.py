@@ -336,6 +336,22 @@ def install(app: FastAPI, state: Any) -> None:
         publish(pid, tid)
         return {"ok": True}
 
+    @app.post("/api/projects/{pid}/timelines/{tid}/music")
+    def timeline_music(pid: str, tid: str, body: dict):
+        tl, _meta = _get(pid, tid)
+        tr = music.get_track(str(body.get("track_id") or ""))
+        if not tr:
+            raise HTTPException(404, "Morceau introuvable")
+        vol = (tl.get("music") or {}).get("volume", 0.75)
+        m = music.music_for_timeline(tr, T.total_duration(tl), volume=vol)
+        try:
+            _new, changes, n = store(pid).commit(tid, [{"op": "set_music", "music": m}], f"Musique : {tr['title']}")
+        except (T.TimelineError, T.LockedError) as exc:
+            raise HTTPException(400, str(exc))
+        music.mark_used(tr["id"])
+        publish(pid, tid)
+        return {"version": n, "changes": changes}
+
     @app.post("/api/projects/{pid}/timelines/{tid}/chat")
     def timeline_chat(pid: str, tid: str, body: ChatBody):
         _get(pid, tid)

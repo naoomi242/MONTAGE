@@ -21,9 +21,10 @@ LINE="eval \"\$($BREW shellenv)\""
 grep -qsF "$LINE" "$HOME/.zprofile" || { echo >> "$HOME/.zprofile"; echo "$LINE" >> "$HOME/.zprofile"; }
 
 # 2. Outils (répond « oui » automatiquement aux questions de Homebrew)
-say "Installation des outils (FFmpeg, Python, Node, Git) — quelques minutes"
+say "Installation des outils (FFmpeg, Python, Node, Git, Ollama) — quelques minutes"
 export HOMEBREW_NO_ENV_HINTS=1
-( set +o pipefail; yes y | brew install ffmpeg python@3.12 node git )
+( set +o pipefail; yes y | brew install ffmpeg python@3.12 node git ollama )
+brew services start ollama >/dev/null 2>&1 || true
 
 # 3. Logiciel
 if [ -d "$DEST/.git" ]; then
