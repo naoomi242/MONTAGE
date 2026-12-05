@@ -1,7 +1,8 @@
 # MY AI VIDEO STUDIO — Phase 0 : analyse et architecture
 
-> Statut : **proposition à valider**. Aucune ligne de code applicatif n'a encore été écrite.
-> Date : 5 décembre 2026.
+> Statut : **validée avec contraintes** (5 décembre 2026).
+> Décisions : **aucun service payant**, **macOS**, rushs **principalement en français**, rushs de test réels non disponibles pour l'instant.
+> Conséquence : tous les modèles d'IA tournent **en local** sur le Mac. Voir §11 pour le détail des changements.
 
 ---
 
@@ -67,10 +68,11 @@ Le principe d'architecture qui en découle :
 │  │  OpenCV · SigLIP/CLIP · détecteur visages · librosa · shaders  │  │
 │  └────────────────────────────────────────────────────────────────┘  │
 └──────────────────────────────────────────────────────────────────────┘
-          │ uniquement texte / images-clés réduites, sur consentement
+          │ (localhost) — aucun envoi de média vers Internet
           ▼
-   API Claude (storytelling, chat, description de plans)
-   YouTube Data API (tendances) · bibliothèques musicales sous licence
+   Ollama local (LLM texte + vision, gratuit, accéléré par Metal)
+   Internet seulement pour : YouTube Data API (gratuite) et sources
+   musicales gratuites, uniquement à ta demande
 ```
 
 ### 2.2 Le format de projet commun (pièce maîtresse)
@@ -147,9 +149,9 @@ MonProjet.mavs/
 | Détection de plans | **PySceneDetect** | Mature, détecteurs adaptatifs. | `scdet` FFmpeg en complément. |
 | Qualité d'image | **OpenCV** (netteté par variance du laplacien, exposition, stabilité) | Rapide, local, déterministe. | — |
 | Doublons | **Hash perceptuel** (imagehash) + similarité d'embeddings | Robuste aux recadrages légers. | — |
-| Compréhension visuelle | **SigLIP/CLIP local** (embeddings → catégories, recherche « plans de paysage ») + **description de plans par modèle de vision** (Claude sur images-clés réduites, **ou** modèle local type Qwen-VL/Florence-2 en mode confidentialité) | Les embeddings locaux couvrent 80 % du tri sans rien envoyer ; le modèle de vision apporte la compréhension fine des actions/émotions. | — |
+| Compréhension visuelle | **SigLIP/CLIP local** (embeddings → catégories, recherche « plans de paysage ») + **description de plans par modèle de vision** (modèle local type Qwen2.5-VL via Ollama, ou Florence-2) | Tout reste local ; les embeddings couvrent l'essentiel du tri, le modèle de vision apporte la compréhension fine des actions/émotions. | — |
 | Visages / personnes | **Détection MediaPipe** (Apache 2.0) + embeddings de visage + regroupement ; tu nommes les groupes | Local, licences compatibles. | InsightFace : modèles sous licence non commerciale ; YOLO Ultralytics : AGPL. À éviter. |
-| Transcription | **faster-whisper** (Whisper large-v3 / turbo, CTranslate2) avec horodatage mot à mot | Excellent en français, local, gratuit. | API Whisper cloud (envoi de l'audio : non par défaut). |
+| Transcription | **mlx-whisper** sur Mac Apple Silicon (GPU Apple), **faster-whisper** ailleurs ; modèle large-v3-turbo, horodatage mot à mot, langue forcée `fr` | Excellent en français, local, gratuit. | API Whisper cloud (payante, envoi de l'audio). |
 | Locuteurs | **pyannote.audio** (optionnel) | Meilleure diarisation open source. Nécessite d'accepter les conditions sur Hugging Face (jeton gratuit). | — |
 | Analyse audio | **librosa** (tempo, beats, énergie), FFmpeg `silencedetect`, `loudnorm` (EBU R128) | Local, fiable. | madmom (non maintenu). |
 | Amélioration voix | FFmpeg `afftdn`/`arnndn`, puis **DeepFilterNet** (licence MIT/Apache) | Débruitage de qualité, local. | — |
@@ -158,7 +160,7 @@ MonProjet.mavs/
 | Textes / sous-titres | **ASS/libass** (FFmpeg) pour sous-titres et titres animés simples ; rendu de calques texte avancés par Skia/Pillow ensuite | Natif FFmpeg, polices personnalisées. | — |
 | Base de données | **SQLite** par projet (+ **sqlite-vec** pour la recherche par similarité) ; SQLite global pour profils et bibliothèque de tendances | Zéro serveur, fichier unique, sauvegarde facile. | PostgreSQL (inutile en local). |
 | File de tâches | File persistante maison sur SQLite (asyncio + pool de processus) | Reprise après crash, progression temps réel par WebSocket. | Celery/Redis (trop lourd pour du desktop). |
-| LLM | **API Claude** — `claude-opus-5-5` par défaut (storytelling, chat éditeur) ; modèle plus économique (`claude-haiku-5-5`) envisageable pour décrire des centaines d'images-clés, **à ta décision** | Sorties structurées (JSON validé par schéma), outils, vision. | LLM local via Ollama en mode « 100 % hors ligne » (qualité narrative inférieure). |
+| LLM | **Ollama en local** (gratuit, Metal sur Apple Silicon) : modèle texte type Qwen3 / Mistral Small pour storytelling et chat, modèle vision type Qwen2.5-VL pour décrire les plans. Taille choisie selon la RAM du Mac. Sortie JSON contrainte par schéma (mode `format` d'Ollama) puis validée par Pydantic. Interface `LLMProvider` abstraite. | Zéro coût, rien ne quitte le Mac. | API Claude (payante, écartée à ta demande ; reste branchable plus tard si tu changes d'avis). |
 | Tests | **pytest** (moteur), **Vitest** + **Playwright** (interface), rushs de test générés par FFmpeg + vrais rushs | — | — |
 
 ---
@@ -190,10 +192,10 @@ MonProjet.mavs/
 
 | Service | Usage | Obligatoire ? | Coût / licence | Limitations |
 |---|---|---|---|---|
-| **API Claude (Anthropic)** | storytelling, chat, sélection, description de plans | Recommandé (sinon mode local dégradé) | Payant à l'usage (tarifs ci-dessous). Compte Console Anthropic + clé API. | Aucun envoi de vidéo : texte et images réduites seulement. |
+| **Ollama** (local) | storytelling, chat, sélection, description de plans | Oui (Phase 2+) | **Gratuit**, open source, installé sur le Mac | Qualité dépendante de la taille du modèle donc de la RAM. Rien n'est envoyé sur Internet. |
 | **YouTube Data API v3** | recherche de vidéos par catégorie, statistiques, métadonnées | Pour la veille (Phase 5) | Gratuit, quota par défaut 10 000 unités/jour (une recherche ≈ 100 unités) | Pas d'accès au fichier vidéo ; pas de donnée « effet utilisé » : l'analyse se fait sur ce que tu fournis ou ce que montrent les métadonnées. |
 | **TikTok** | tendances | — | — | **Pas d'API publique de tendances.** Research API réservée aux chercheurs académiques approuvés. oEmbed (titre, auteur, miniature d'un lien) est autorisé. Le Creative Center est consultable mais son scraping est contraire aux conditions. → Veille TikTok **semi-manuelle** : tu colles des liens ou importes tes propres enregistrements de référence, l'agent les analyse et les classe. |
-| **Musique** | proposition de morceaux | Phase 5 | Selon la source : bibliothèque locale (fichiers que tu possèdes), **Jamendo API** (licences Creative Commons ; usage commercial = licence payante), Free Music Archive ; Epidemic Sound / Artlist sur abonnement, sans API publique générale (liens seulement). | Préécoute uniquement quand l'API la fournit. **Sons TikTok non téléchargeables** → export sans musique + nom/lien du son suggéré. Les conditions exactes de chaque source seront revérifiées en Phase 5. |
+| **Musique** | proposition de morceaux | Phase 5 | **Uniquement gratuit** : bibliothèque locale (fichiers que tu possèdes), YouTube Audio Library (téléchargement manuel), Jamendo API (clé gratuite, Creative Commons), Free Music Archive. Les licences CC exigent souvent de créditer l'artiste : l'agent génère la mention. | Préécoute uniquement quand l'API la fournit. **Sons TikTok non téléchargeables** → export sans musique + nom/lien du son suggéré. Les conditions exactes de chaque source seront revérifiées en Phase 5. |
 | **Hugging Face** | téléchargement des modèles open source (Whisper, SigLIP, pyannote) | Oui, une fois | Gratuit ; pyannote exige l'acceptation des conditions | Modèles stockés localement ensuite. |
 
 Aucun autre service tiers ne reçoit tes fichiers.
@@ -211,28 +213,21 @@ Aucun autre service tiers ne reçoit tes fichiers.
 | Rendu 1080p H.264 | ~temps réel à 2× | plus rapide avec NVENC / VideoToolbox |
 | Proxies | lot de nuit pour de gros volumes | rapide |
 
-**Point à me confirmer : ton système d'exploitation (Windows / macOS) et ta carte graphique.** Cela change les encodeurs matériels, l'empaquetage Tauri et la taille des modèles locaux.
+Sur Mac : encodage matériel **VideoToolbox** (`h264_videotoolbox`, `hevc_videotoolbox`, `prores_videotoolbox` sur Apple Silicon) pour les proxies et les exports ; **Metal** pour Whisper (MLX) et Ollama. **Encore à préciser : puce (Apple Silicon M1/M2/M3/M4 ou Intel) et quantité de RAM.**
 
 L'environnement cloud où je développe n'a **pas de GPU** (4 cœurs, 15 Go de RAM) : les tests automatisés utiliseront des modèles légers et des rushs courts. Les essais à l'échelle réelle se feront sur ta machine.
 
-### 6.2 Coût estimé de l'API Claude (tarifs publics au 03/11/2026, à revérifier)
+### 6.2 Coûts
 
-| Modèle | Entrée / 1 M jetons | Sortie / 1 M jetons |
+**0 €.** Tous les composants sont gratuits et open source (licences listées dans `docs/DEPENDENCIES.md`). Les seuls comptes à créer, gratuits, sont : une clé YouTube Data API (Phase 5, Google Cloud, quota gratuit) et, si tu veux la diarisation, un compte Hugging Face pour accepter les conditions de pyannote.
+
+Le « prix » est payé en **calcul local** : sur un Mac Apple Silicon, la transcription et les modèles de vision sont rapides ; sur un Mac Intel, ils sont lents (des heures pour de gros projets) et on utilisera des modèles plus petits.
+
+| RAM du Mac | Modèle LLM local conseillé | Qualité attendue |
 |---|---|---|
-| `claude-opus-5-5` | 4 $ | 20 $ |
-| `claude-sonnet-5-5` | 2 $ | 10 $ |
-| `claude-haiku-5-5` | 0,10 $ | 0,50 $ |
-
-Estimation pour le **Graduation Recap** (hypothèse : ~60 rushs, ~30 min de rushs, ~300 plans, 3 images-clés réduites par plan) :
-
-| Poste | Volume approximatif | Avec Opus 5.5 | Avec Haiku 5.5 pour les images |
-|---|---|---|---|
-| Description des plans (vision) | ~0,7 M jetons entrée, ~0,1 M sortie | ~5 $ | ~0,15 $ |
-| Sélection + storytelling | ~60 k entrée, ~15 k sortie | ~0,55 $ | ~0,55 $ (Opus conservé) |
-| Chat éditeur (~20 échanges, cache de contexte) | ~0,4 M entrée, ~40 k sortie | ~2,5 $ | ~2,5 $ |
-| **Total par projet** | | **~8 $** | **~3 $** |
-
-Ce sont des ordres de grandeur ; l'application affichera le coût réel de chaque appel (`usage` renvoyé par l'API) dans le journal. Mode « confidentialité maximale » : description par modèle local → coût API proche de zéro pour la vision.
+| 8 Go | ~3–4 milliards de paramètres | Correcte pour trier/classer, limitée pour le storytelling |
+| 16 Go | ~7–8 milliards (texte) + vision 7B, chargés l'un après l'autre | Bonne |
+| 32 Go et plus | 14–32 milliards | Très bonne |
 
 ### 6.3 Autres limitations
 
@@ -313,13 +308,18 @@ Une phase n'est « terminée » que si **tous** ses critères sont vérifiés pa
 
 ---
 
-## 10. Recommandations et décisions à valider
+## 10. Décisions
 
-1. **Valider l'architecture** : Tauri + React / moteur Python / FFmpeg / Timeline JSON maison compatible OTIO / SQLite.
-2. **Ton matériel et ton OS** (Windows ou macOS, GPU) — impacte l'empaquetage et les modèles locaux.
-3. **Confidentialité** : accepter par défaut l'envoi vers l'API Claude des *transcriptions et images-clés réduites* (meilleure qualité), ou mode 100 % local par défaut ?
-4. **Budget API** : modèle Opus 5.5 partout (~8 $/projet estimé), ou un modèle moins cher pour la description des images (~3 $/projet) ?
-5. **Langue des rushs** : principalement français ? (choix du modèle Whisper)
-6. **Rushs du Graduation Recap** : pour les Phases 2–3, j'aurai besoin d'un échantillon (quelques rushs) pour tester ; s'ils ne peuvent pas quitter ta machine, je travaille sur des rushs de test et tu valides en local.
+Architecture validée avec les contraintes du §11. Reste à préciser : **puce et RAM du Mac** (choix de la taille des modèles locaux, Phase 2).
 
-Dès validation, je démarre la **Phase 1** dans ce dépôt.
+---
+
+## 11. Décisions du 5 décembre 2026 et changements
+
+| Décision | Changement dans l'architecture |
+|---|---|
+| Rien de payant | API Claude remplacée par **Ollama local** ; musique : sources gratuites seulement ; aucun abonnement. |
+| macOS | Encodeurs VideoToolbox, mlx-whisper, données de l'app dans `~/Library/Application Support/MyAIVideoStudio`, empaquetage `.app` via Tauri. |
+| Rushs en français | Whisper forcé en `fr` ; prompts des agents rédigés en français ; détection des hésitations françaises (« euh », « bah », « du coup »…). |
+| Pas de rushs réels pour l'instant | Phases 1–2 testées sur des **rushs synthétiques** générés par FFmpeg (mire, sons, parole de synthèse) ; la validation sur le Graduation Recap viendra quand tu auras les fichiers. |
+| Mode de livraison de la Phase 1 | L'app tourne d'abord en **mode local web** : `./scripts/start.sh` démarre le moteur, qui sert l'interface sur `http://127.0.0.1:8765`. L'empaquetage Tauri `.app` vient ensuite, car je ne peux pas compiler ni tester une app macOS depuis mon environnement Linux : je le ferai quand tu pourras la tester. |

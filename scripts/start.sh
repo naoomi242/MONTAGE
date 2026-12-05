@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Lance MY AI VIDEO STUDIO en mode local : le moteur sert l'interface sur http://127.0.0.1:8765
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PORT="${MAVS_PORT:-8765}"
+
+need() { command -v "$1" >/dev/null 2>&1 || { echo "❌ $1 introuvable. $2"; exit 1; }; }
+need ffmpeg "Installe-le avec : brew install ffmpeg"
+need python3 "Installe Python 3.11+ : brew install python@3.12"
+need node "Installe Node.js 20+ : brew install node"
+
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
+  || { echo "❌ Python 3.11 ou plus récent requis (brew install python@3.12)"; exit 1; }
+
+cd "$ROOT/engine"
+if [ ! -x .venv/bin/python ]; then
+  echo "→ Création de l'environnement Python…"
+  python3 -m venv .venv
+fi
+if [ ! -f .venv/.installed ] || [ pyproject.toml -nt .venv/.installed ]; then
+  echo "→ Installation des dépendances du moteur…"
+  .venv/bin/pip install -q --upgrade pip
+  .venv/bin/pip install -q -e ".[dev]"
+  touch .venv/.installed
+fi
+
+cd "$ROOT/apps/desktop"
+if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then
+  echo "→ Installation des dépendances de l'interface…"
+  npm install --silent
+fi
+if [ ! -f dist/index.html ] || [ -n "$(find src index.html -newer dist/index.html -print -quit)" ]; then
+  echo "→ Construction de l'interface…"
+  npm run build --silent
+fi
+
+URL="http://127.0.0.1:$PORT"
+if [[ "$(uname)" == "Darwin" ]]; then
+  (sleep 2 && open "$URL") &
+fi
+cd "$ROOT/engine"
+exec env MAVS_PORT="$PORT" MAVS_UI_DIR="$ROOT/apps/desktop/dist" .venv/bin/python -m studio_core

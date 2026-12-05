@@ -1,8 +1,63 @@
 # MY AI VIDEO STUDIO
 
-Logiciel de montage vidéo assisté par IA (desktop, local, non destructif).
+Logiciel de montage vidéo assisté par IA, **local** (macOS), **gratuit** et **non destructif** : tes rushs restent sur ton Mac et ne sont jamais modifiés.
 
-**État actuel : Phase 0 — architecture proposée, en attente de validation.**
-Aucune fonctionnalité n'est encore implémentée.
+| Phase | Contenu | État |
+|---|---|---|
+| 0 | Analyse et architecture ([`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)) | ✅ validée |
+| 1 | Base : projets, import, bibliothèque, proxies, lecteur | ✅ livrée en mode local web, testée sous Linux ; **reste à tester sur ton Mac** |
+| 2 | Analyse intelligente (plans, transcription, catégories…) | à venir |
+| 3+ | Montage automatique, effets, musique, éditeur, export… | à venir |
 
-- Architecture, choix techniques, agents, coûts, plan et critères de validation : [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+## Ce qui fonctionne aujourd'hui (Phase 1)
+
+- Créer, ouvrir, renommer des projets (`<nom>.mavs` dans `~/Movies/MyAIVideoStudio`), liste des projets récents.
+- Importer des fichiers ou des dossiers entiers (sous-dossiers inclus) **par référence** : rien n'est copié ni modifié. Doublons détectés, fichiers illisibles signalés.
+- Lecture des métadonnées : durée, résolution, rotation (vidéos iPhone verticales), cadence, codec, HDR, audio, appareil, date de tournage.
+- Génération en tâche de fond de **proxies H.264 720p** (encodeur matériel VideoToolbox sur Mac), vignettes, planches de survol, formes d'onde. Les vidéos HDR (HLG / Dolby Vision) sont converties en SDR pour l'aperçu.
+- File de tâches **persistante** : progression en direct, annulation, relance ; si l'app est fermée ou plante, les tâches reprennent à la réouverture.
+- Originaux déplacés ou disque débranché : détectés à l'ouverture, **reliaison** automatique en cherchant dans un dossier (vérification par empreinte).
+- Bibliothèque : filtres, recherche, tri, aperçu au survol.
+- Lecteur : lecture, image par image (←/→, Maj pour ±1 s), timecode, vitesse, forme d'onde cliquable, points d'entrée/sortie (I/O) enregistrés, lecture en boucle de la sélection.
+- Journal des opérations.
+
+Pas encore fait : l'empaquetage en application `.app` (Tauri). Pour l'instant l'interface s'ouvre dans ton navigateur, servie par le moteur local (`127.0.0.1` uniquement, rien n'est accessible depuis le réseau).
+
+## Installation sur macOS
+
+Il faut une seule fois [Homebrew](https://brew.sh), puis :
+
+```bash
+brew install ffmpeg python@3.12 node
+```
+
+```bash
+git clone https://github.com/naoomi242/montage.git && cd MONTAGE
+```
+
+```bash
+./scripts/start.sh
+```
+
+Le premier lancement installe les dépendances (quelques minutes), puis ouvre `http://127.0.0.1:8765` dans ton navigateur. `Ctrl+C` dans le terminal arrête le moteur.
+
+## Tests
+
+```bash
+cd engine && .venv/bin/python -m pytest -q
+```
+
+```bash
+cd apps/desktop && npm run build && npm run e2e
+```
+
+Les tests génèrent leurs propres rushs synthétiques (FFmpeg) : paysage 1080p30, portrait pivoté, HEVC 10 bits HLG, 25 i/s, audio WAV, fichier corrompu, doublon.
+
+## Structure
+
+```
+engine/          moteur Python (FastAPI) : projets, import, tâches, FFmpeg
+apps/desktop/    interface React + TypeScript (Vite)
+scripts/         lancement
+docs/            architecture, dépendances
+```
